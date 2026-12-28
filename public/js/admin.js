@@ -118,11 +118,10 @@ function formSeccion(c, alCrear) {
       <fieldset><legend>Dibujo</legend>${elegir('icono', ICONOS, c?.icono || ICONOS[0], (v) => h`<span>${v}</span>`)}</fieldset>
       <fieldset><legend>Color</legend>${elegir('color', COLORES, c?.color ?? COLORES[0], (v) => h`<span style="background:${v}"></span>`)}</fieldset>
       ${interruptor('jarras', c?.jarras, 'Se vende por jarra')}
-      ${interruptor('taper', c?.taper, 'Para llevar, cada uno lleva taper (se cobra solo)')}
       <fieldset><legend>Qué puede elegir el cliente</legend>${datos.grupos.map((g) => interruptor(`g${g.id}`, c?.grupos.includes(g.id), g.nombre))}</fieldset>`,
     alEnviar: async (d) => {
       if (!d.nombre.trim()) throw errorDeCampo('Escribe el nombre de la sección.');
-      await rpc('guardar_categoria', { p: { id: c?.id, nombre: d.nombre, icono: d.icono, color: d.color, jarras: !!d.jarras, taper: !!d.taper, activo: c?.activo ?? true, grupos: datos.grupos.filter((g) => d[`g${g.id}`]).map((g) => g.id) } });
+      await rpc('guardar_categoria', { p: { id: c?.id, nombre: d.nombre, icono: d.icono, color: d.color, jarras: !!d.jarras, activo: c?.activo ?? true, grupos: datos.grupos.filter((g) => d[`g${g.id}`]).map((g) => g.id) } });
       await guardado(`${d.nombre.trim()}: guardado`);
       alCrear?.(datos.categorias.find((x) => x.nombre === d.nombre.trim()));
     },

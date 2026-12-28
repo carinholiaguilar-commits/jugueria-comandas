@@ -56,7 +56,7 @@ public/               lo único que se publica
   index.html          sistema (js/app.js y una pantalla por archivo)
   marca.css, js/marca.js, img/, fuentes/   identidad de Frutoping
   _headers            cabeceras de seguridad de Cloudflare
-supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo · 7 cocina entrega lo pagado · 8 mozos marcan en cocina · 9 historial · 10 taper · 11 entregado directo
+supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo · 7 cocina entrega lo pagado · 8 mozos marcan en cocina · 9 historial · 10 taper · 11 entregado directo · 12 taper interno
 supabase/functions/   equipo: cuentas y contraseñas · comprobante: envía a SUNAT por tu proveedor · consulta-documento: busca DNI y RUC
 ```
 
@@ -69,7 +69,7 @@ supabase/functions/   equipo: cuentas y contraseñas · comprobante: envía a SU
 - **Agotados:** "hoy" vence solo a las 3 a. m. de Lima, sin tareas programadas; "indefinido" dura hasta que alguien lo reactive. Cada día se pide revisar la carta hasta que cocina, caja o el administrador lo confirme.
 - **Quedan pocos:** se marca cuántos quedan; cada pedido descuenta solo y al llegar a cero queda agotado. Vale por el día.
 - **Jarras:** los jugos se venden solo por jarra, de un tamaño, al precio del afiche. Los refrescos tienen precio único. Se cambia por sección en Productos → Secciones.
-- **Taper:** cada plato para llevar de una sección marcada con taper suma uno, a su precio de la carta. Lo que no es de una mesa es de la barra.
+- **Taper:** cada desayuno para llevar suma uno, a su precio de la carta. Solo lo ve el personal, no sale en la carta virtual. Lo que no es de una mesa es de la barra.
 - **Cobro por separado:** lo que paga una persona pasa a una comanda propia, ya cobrada y enlazada a la mesa; el resto queda con su total nuevo. Reintentar no cobra dos veces.
 - **Eliminar:** nunca borra historia; saca del sistema y se puede restaurar.
 - **Inactividad:** a los 5 minutos sin uso, la pantalla del mozo vuelve a la carta sin perder lo que estaba marcando.
