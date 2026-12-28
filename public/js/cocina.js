@@ -21,17 +21,17 @@ function ticket(t, i) {
   return h`<article class="ticket ${nivel}">
     <header><span class="turno" aria-label="Turno ${i + 1}">${i + 1}</span><div>${i === 0 && h`<small class="primero">Atender primero</small>`}<strong>${destino(t.c)}</strong><span>Pidió ${hora(t.desde)} · N.º ${t.c.numero}${t.tanda > 1 && ' · agregado'} · ${t.items[0].usuario}${t.c.estado === 'pagada' && ' · ya pagó'}</span></div>
       <b>${min} min${nivel === 'nivel-rojo' && h`<small>Demorado</small>`}</b></header>
-    <ul>${t.items.filter((i) => i.estado !== 'entregado').map((i) => h`<li><button class="${i.estado}" data-a="item" data-id="${i.id}" data-estado="${i.estado}" ${i.estado === 'anulado' && h`disabled`}>
+    <ul>${t.items.map((i) => h`<li><button class="${i.estado}" data-a="item" data-id="${i.id}" data-estado="${i.estado}" ${i.estado === 'anulado' && h`disabled`}>
       <span class="cuanto">${i.cantidad}</span>
       <span><small class="tipo" style="--color:${i.color}">${i.categoria}</small><strong>${i.nombre}</strong>
         ${i.jarra && h`<mark class="jarra">Jarra</mark>`}${i.llevar && t.c.mesa && h`<mark class="llevar">Para llevar</mark>`}${i.opciones.filter((o) => !o.habitual).map((o) => h`<mark>${o.nombre}</mark>`)}
         ${i.nota && h`<em>${i.nota}</em>`}
-        ${i.estado === 'listo' && h`<small>Salió ${hora(i.listo_en)}, marcó ${i.listo_por}</small>`}
+        ${i.estado === 'entregado' && h`<small>Entregado ${hora(i.entregado_en)}, marcó ${i.entregado_por}</small>`}
         ${i.estado === 'anulado' && h`<em>Anulado, no preparar</em>`}</span>
-      <span class="marca" aria-label="${i.estado}">${i.estado === 'listo' ? '✓' : ''}</span>
+      <span class="marca" aria-label="${i.estado}">${i.estado === 'entregado' ? '✓' : ''}</span>
     </button></li>`)}</ul>
     <footer>${tiene(t, 'pendiente') && h`<button data-a="avanzar" data-ids="${de('pendiente')}" data-estado="preparando">Empezar</button>`}
-      <button class="principal" data-a="avanzar" data-ids="${de('pendiente', 'preparando')}" data-estado="listo">Todo listo</button></footer>
+      <button class="principal" data-a="avanzar" data-ids="${de('pendiente', 'preparando')}" data-estado="listo">Entregado</button></footer>
   </article>`;
 }
 
@@ -60,16 +60,18 @@ export const cocina = {
   html() {
     const todos = tickets();
     const activos = todos.filter((t) => tiene(t, 'pendiente', 'preparando'));
-    const listos = todos.filter((t) => tiene(t, 'listo') && !tiene(t, 'pendiente', 'preparando'));
+    // Por si se marcó por error: los últimos que salieron se pueden devolver a la lista.
+    const salida = (t) => Math.max(...t.items.map((i) => new Date(i.entregado_en ?? 0)));
+    const ultimos = todos.filter((t) => tiene(t, 'entregado') && !tiene(t, 'pendiente', 'preparando')).sort((a, b) => salida(b) - salida(a)).slice(0, 3);
     return h`<div class="titulo"><h1>Por preparar</h1><p>${activos.length ? `${activos.length} ${activos.length === 1 ? 'pedido' : 'pedidos'}, en orden de llegada` : ''}</p>${activos.length > 0 && h`<button data-a="yaEntregados">Marcar los ya entregados</button>`}</div>
       ${activos.length ? h`<div class="tickets">${activos.map(ticket)}</div>` : h`<p class="vacio grande">Todo al día. Los pedidos nuevos aparecen aquí solos.</p>`}
-      ${listos.length > 0 && h`<div><h2>Salieron de cocina, falta entregar</h2><p>Llévalos en este orden.</p></div><div class="listos">${listos.map((t, i) => { const ids = t.items.filter((x) => x.estado === 'listo').map((x) => x.id).join(); return h`<div class="papel linea">
-        <span class="salio"><i>${i + 1}</i><span><b>${destino(t.c)}</b> · pidió ${hora(t.desde)} · ${t.items.filter((i) => i.estado === 'listo').map((i) => `${i.cantidad} ${conJarra(i)} (${i.categoria})`).join(', ')}<small>${t.items.filter((i) => i.estado === 'listo').slice(-1).map((i) => `Salió ${hora(i.listo_en)}, marcó ${i.listo_por}`)}</small></span></span>
-        <span class="hechos"><button class="chico suave" data-a="avanzar" data-ids="${ids}" data-estado="preparando">Deshacer</button><button class="chico" data-a="avanzar" data-ids="${ids}" data-estado="entregado">Entregado</button></span></div>`; })}</div>`}`;
+      ${ultimos.length > 0 && h`<div><h2>Últimos entregados</h2></div><div class="listos">${ultimos.map((t) => { const suyos = t.items.filter((i) => i.estado === 'entregado'); return h`<div class="papel linea">
+        <span class="salio"><span><b>${destino(t.c)}</b> · ${suyos.map((i) => `${i.cantidad} ${conJarra(i)}`).join(', ')}<small>Entregado ${hora(suyos.at(-1).entregado_en)}, marcó ${suyos.at(-1).entregado_por}</small></span></span>
+        <button class="chico suave" data-a="avanzar" data-ids="${suyos.map((i) => i.id).join()}" data-estado="preparando">Deshacer</button></div>`; })}</div>`}`;
   },
   acciones: {
     yaEntregados,
-    item: ({ id, estado: e }, el) => avanzar(el, [Number(id)], e === 'listo' ? 'preparando' : 'listo'),
+    item: ({ id, estado: e }, el) => avanzar(el, [Number(id)], e === 'entregado' ? 'preparando' : 'listo'), // 'listo' = sale ahora: la base lo deja entregado
     avanzar: ({ ids, estado: e }, el) => avanzar(el, ids.split(',').map(Number), e),
   },
 };

@@ -80,7 +80,7 @@ async function irA(vista) {
   scrollTo(0, 0);
 }
 
-// Suena lo que le importa a cada uno: pedido nuevo en cocina, producto listo en salón.
+// Suena lo que le importa a cada uno: pedido nuevo en cocina, lo que salió de cocina en salón.
 function avisarCambios(antes, ahora) {
   if (!antes) return;
   const previos = new Map(antes.comandas.flatMap((c) => c.items).map((i) => [i.id, i.estado]));
@@ -88,7 +88,7 @@ function avisarCambios(antes, ahora) {
   const items = ahora.comandas.flatMap((c) => c.items.map((i) => ({ ...i, c })));
   if (rol === 'cocina' && items.some((i) => i.estado === 'pendiente' && !previos.has(i.id) && !i.c.parte_de)) sonar([660, 880]);
   if (rol !== 'cocina') {
-    const listos = items.filter((i) => i.estado === 'listo' && previos.has(i.id) && previos.get(i.id) !== 'listo' && i.listo_por !== estado.yo.nombre);
+    const listos = items.filter((i) => i.estado === 'entregado' && i.listo_en && previos.has(i.id) && previos.get(i.id) !== 'entregado' && i.listo_por !== estado.yo.nombre);
     if (listos.length) {
       sonar([880, 1175, 1568]);
       for (const d of new Set(listos.map((i) => destino(i.c)))) aviso(`✓ ${d}: salió de cocina`);

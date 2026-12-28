@@ -98,7 +98,6 @@ li.anulado b, li.anulado .linea > span:first-child, li.anulada .linea > span:fir
 /* ---------- Mesas ---------- */
 .rejilla-mesas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
 .mesa { display: grid; gap: 14px; align-content: space-between; min-height: 148px; padding: 16px; text-align: left; font-weight: 500; border-color: var(--linea); box-shadow: var(--sombra); --tono: var(--menta); }
-.mesa.listo { --tono: var(--durazno); }
 .mesa.cuenta { --tono: var(--lavanda); }
 .mesa.atendida { --tono: #eceadf; }
 .mesa .cabeza { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
@@ -108,11 +107,10 @@ li.anulado b, li.anulado .linea > span:first-child, li.anulada .linea > span:fir
 .avance { display: flex; gap: 4px; }
 .avance i { flex: 1; height: 6px; border-radius: 3px; background: #e7e5da; }
 .avance .preparando { background: #f3d9a0; }
-.avance .listo { background: #e9a574; }
 .avance .entregado { background: #8fb79d; }
 .mesa .pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mesa .pie b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
-.mesa .sello, .sello.listo { background: var(--tono, var(--durazno)); }
+.mesa .sello { background: var(--tono, var(--durazno)); }
 .sello.espera { background: var(--menta); }
 .sello.atendida { background: #eceadf; }
 
@@ -165,7 +163,6 @@ span.foto { display: grid; place-items: center; }
 button.grande { min-height: 52px; }
 .estado { font-size: .88rem; color: var(--suave); }
 .linea > .estado:first-child { white-space: normal; }
-.estado.listo { color: var(--papaya); font-weight: 650; }
 .flotante, .cerrar-hoja { display: none; }
 
 /* ---------- Cocina ---------- */
@@ -187,9 +184,9 @@ button.grande { min-height: 52px; }
 .ticket em { display: block; margin-top: 4px; font-style: normal; font-weight: 650; color: var(--papaya); }
 .ticket .marca { width: 30px; height: 30px; border: 2px solid #a9b5ac; border-radius: 8px; display: grid; place-items: center; font-weight: 800; }
 .ticket .preparando .marca { border-color: var(--accion); border-style: dashed; }
-.ticket .listo { color: var(--suave); }
-.ticket .listo strong, .ticket .anulado strong { text-decoration: line-through; }
-.ticket .listo .marca { background: var(--accion); border-color: var(--accion); color: #fff; }
+.ticket .entregado { color: var(--suave); }
+.ticket .entregado strong, .ticket .anulado strong { text-decoration: line-through; }
+.ticket .entregado .marca { background: var(--accion); border-color: var(--accion); color: #fff; }
 .ticket .anulado .marca { visibility: hidden; }
 .ticket footer { display: flex; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--linea); }
 .ticket footer button { flex: 1; min-height: 52px; }
@@ -199,7 +196,6 @@ button.grande { min-height: 52px; }
 .listos { display: grid; gap: 8px; }
 .listos .papel { display: flex; }
 .salio { display: flex; align-items: center; gap: 12px; white-space: normal !important; }
-.salio i { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--verde); color: #fff; font-style: normal; font-weight: 800; }
 .ticket mark.llevar { background: var(--lavanda); }
 
 /* ---------- Administrador ---------- */

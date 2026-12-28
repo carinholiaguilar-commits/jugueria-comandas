@@ -239,7 +239,6 @@ function elegirProducto(p) {
 // ---------- Mesas ----------
 function situacion(c) {
   const items = vivos(c);
-  if (items.some((i) => i.estado === 'listo')) return ['listo', 'Listo para entregar'];
   if (c.pide_cuenta) return ['cuenta', 'Pide la cuenta'];
   if (items.some((i) => i.estado !== 'entregado')) return ['espera', 'En cocina'];
   return ['atendida', 'Atendida'];
@@ -260,12 +259,11 @@ function tarjeta(c) {
 
 function rastro(i) {
   if (i.estado === 'anulado') return `Anulado por ${i.anulado_por}: ${i.motivo}`;
-  return [i.listo_en && `Salió ${hora(i.listo_en)}, marcó ${i.listo_por}`, i.entregado_en && `Entregó ${i.entregado_por} ${hora(i.entregado_en)}`].filter(Boolean).join(' · ');
+  return i.entregado_en && `Entregado ${hora(i.entregado_en)}, marcó ${i.entregado_por}`;
 }
-const ESTADOS = { pendiente: 'En cola', preparando: 'Preparando', listo: 'Listo', entregado: 'Entregado', anulado: 'Anulado' };
+const ESTADOS = { pendiente: 'En cola', preparando: 'Preparando' };
 
 function detalle(c) {
-  const listos = c.items.filter((i) => i.estado === 'listo');
   const tandas = unicos(c.items.map((i) => i.tanda)).map((t) => c.items.filter((i) => i.tanda === t)).reverse();
   return h`<div class="titulo"><button data-a="volver">‹ Mesas</button><h1>${destino(c)}</h1><span class="sello ${situacion(c)[0]}">${situacion(c)[1]}</span></div>
   <div class="pedido">
@@ -274,14 +272,12 @@ function detalle(c) {
         <ul class="papel">${items.map((i) => h`<li class="${i.estado}"><div class="linea"><b>${i.cantidad} × ${i.nombre}</b><span>${soles(i.precio * i.cantidad)}</span></div>
           <small>${[i.categoria, i.jarra && 'Jarra', c.mesa && i.llevar && 'Para llevar', i.pagado && 'Ya pagado', textoOpciones(i.opciones), i.nota].filter(Boolean).join(' · ')}</small>
           <div class="linea"><span class="estado ${i.estado}">${rastro(i) || ESTADOS[i.estado]}</span>
-            <span>${i.estado === 'listo' && h`<button class="chico" data-a="entregar" data-ids="${i.id}">Entregado</button>`}
-            ${!i.pagado && i.estado !== 'anulado' && (i.estado === 'pendiente' || estado.yo.rol === 'admin') && h`<button class="chico suave" data-a="anular" data-id="${i.id}" data-nombre="${i.nombre}">Anular</button>`}</span></div></li>`)}</ul></li>`)}</ol>
+            <span>${!i.pagado && i.estado !== 'anulado' && (i.estado === 'pendiente' || estado.yo.rol === 'admin') && h`<button class="chico suave" data-a="anular" data-id="${i.id}" data-nombre="${i.nombre}">Anular</button>`}</span></div></li>`)}</ul></li>`)}</ol>
     </section>
     <aside class="fijo"><section class="papel"><small>Comanda N.º ${c.numero} · abierta ${hora(c.creado)}</small>
       <p class="linea"><b>Total</b><span class="monto">${soles(c.total)}</span></p>
       ${c.partes.length > 0 && h`<p class="pagado">Ya pagaron aparte ${soles(total(c.partes.map((x) => ({ precio: x.total, cantidad: 1 }))))}</p>`}
-      ${listos.length > 0 && h`<button class="principal ancho grande" data-a="entregar" data-ids="${listos.map((i) => i.id).join()}">${listos.length > 1 ? `Entregar los ${listos.length} listos` : 'Entregar lo listo'}</button>`}
-      <button class="ancho grande ${!listos.length && 'principal'}" data-a="agregar" data-id="${c.id}">Agregar productos</button>
+      <button class="ancho grande principal" data-a="agregar" data-id="${c.id}">Agregar productos</button>
         ${estado.yo.rol === 'mesero' ? h`<button class="ancho grande" data-a="cuenta" data-id="${c.id}" ${c.pide_cuenta && h`disabled`}>${c.pide_cuenta ? 'Cuenta pedida a caja' : 'Pedir la cuenta'}</button>`
           : h`<button class="ancho grande" data-a="cobrar" data-id="${c.id}">Cobrar todo</button><button class="ancho grande" data-a="partes" data-id="${c.id}">Cobrar por separado</button>`}</section></aside>
   </div>`;
@@ -294,7 +290,7 @@ export const mesas = {
     const vista = comandas.find((c) => c.id === mesaVista);
     if (vista) return detalle(vista);
     const grupo = (titulo, cs, vacio) => h`<section><h2>${titulo} <span class="conteo">${cs.length}</span></h2>${cs.length ? h`<div class="rejilla-mesas">${cs.map(tarjeta)}</div>` : h`<p class="vacio">${vacio}</p>`}</section>`;
-    const orden = { listo: 0, cuenta: 1, espera: 2, atendida: 3 };
+    const orden = { cuenta: 0, espera: 1, atendida: 2 };
     const ordenadas = [...comandas].sort((a, b) => orden[situacion(a)[0]] - orden[situacion(b)[0]] || a.id - b.id);
     return h`<div class="titulo"><h1>Mesas</h1><span class="hechos">${['admin', 'caja'].includes(estado.yo.rol) && h`<button data-ir="historial">Ver historial</button>`}<button class="principal" data-a="nuevo">Nuevo pedido</button></span></div>
       ${grupo('Comiendo aquí', ordenadas.filter((c) => c.mesa), 'No hay mesas abiertas. Se crean al enviar un pedido desde la carta.')}
@@ -306,7 +302,6 @@ export const mesas = {
     volver: () => { mesaVista = null; pintar(); scrollTo(0, 0); },
     nuevo: () => { if (!carrito.dudoso) fija = null; irA('pedir'); },
     agregar: ({ id }) => { if (editable()) { fija = Number(id); irA('pedir'); } },
-    entregar: ({ ids }, el) => hacer(el, async () => { await rpc('avanzar_items', { p_ids: ids.split(',').map(Number), p_estado: 'entregado' }); await refrescar(); }),
     cuenta: ({ id }, el) => hacer(el, async () => { await rpc('pedir_cuenta', { p_id: Number(id) }); await refrescar(); }),
     cobrar: ({ id }) => abrirCobro(Number(id)),
     partes: ({ id }) => abrirPartes(Number(id)),
