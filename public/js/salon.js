@@ -1,7 +1,7 @@
 // Salón: la carta (donde se toma el pedido) y las mesas abiertas con su historial.
 import { h, rpc, soles, foto, cuantoQueda, buscarProductos, buscador, dialogo, hacer, pedirMotivo, aviso, destino, hora, errorDeCampo, SIN_AVISO } from './base.js';
 import { estado, refrescar, pintar, irA, juntas, minutosDesde } from './estado.js';
-import { abrirCobro, abrirPartes } from './cobro.js';
+import { abrirCobro, abrirPartes, anularMesa } from './cobro.js';
 
 const nuevoCarrito = () => ({ envio: crypto.randomUUID(), items: [], destino: null, dudoso: false });
 let carrito = nuevoCarrito();
@@ -339,7 +339,8 @@ function detalle(c) {
       ${c.partes.length > 0 && h`<p class="pagado">Ya pagaron aparte ${soles(total(c.partes.map((x) => ({ precio: x.total, cantidad: 1 }))))}</p>`}
       <button class="ancho grande principal" data-a="agregar" data-id="${c.id}">Agregar productos</button>
         ${estado.yo.rol === 'mesero' ? h`<button class="ancho grande" data-a="cuenta" data-id="${c.id}" ${c.pide_cuenta && h`disabled`}>${c.pide_cuenta ? 'Cuenta pedida a caja' : 'Pedir la cuenta'}</button>`
-          : h`<button class="ancho grande" data-a="cobrar" data-id="${c.id}">Cobrar todo</button><button class="ancho grande" data-a="partes" data-id="${c.id}">Cobrar por separado</button>`}</section></aside>
+          : h`<button class="ancho grande" data-a="cobrar" data-id="${c.id}">Cobrar todo</button><button class="ancho grande" data-a="partes" data-id="${c.id}">Cobrar por separado</button>`}
+        ${estado.yo.rol === 'admin' && h`<button class="ancho anular-mesa" data-a="anularMesa" data-id="${c.id}">Anular ${c.mesa ? 'mesa' : 'pedido'}</button>`}</section></aside>
   </div>`;
 }
 
@@ -365,6 +366,7 @@ export const mesas = {
     cuenta: ({ id }, el) => hacer(el, async () => { await rpc('pedir_cuenta', { p_id: Number(id) }); await refrescar(); }),
     cobrar: ({ id }) => abrirCobro(Number(id)),
     partes: ({ id }) => abrirPartes(Number(id)),
+    anularMesa: ({ id }, el) => hacer(el, () => anularMesa(id)),
     anular: ({ id, nombre }) => pedirMotivo(`Anular ${nombre}`, async (p_motivo) => { await rpc('anular_item', { p_id: Number(id), p_motivo }); await refrescar(); }),
   },
 };

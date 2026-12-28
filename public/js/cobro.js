@@ -1,5 +1,5 @@
 // Cobro de una comanda, completa o por partes, y su ticket en PDF.
-import { h, rpc, conJarra, soles, aCampo, aCentimos, METODOS, FACTURACION_LISTA, dialogo, destino, hacer, aviso, errorDeCampo } from './base.js';
+import { h, rpc, conJarra, soles, aCampo, aCentimos, METODOS, FACTURACION_LISTA, dialogo, destino, hora, hacer, aviso, errorDeCampo } from './base.js';
 import { estado, refrescar, irA } from './estado.js';
 import { ticketPdf } from './papel.js';
 import { camposComprobante, montarComprobante, leerComprobante, facturar, imprimirComprobante, numeroDe } from './comprobantes.js';
@@ -155,3 +155,28 @@ export const cobrar = {
     precuenta: ({ id }, el) => hacer(el, () => ticket(estado.tablero.comandas.find((c) => c.id === Number(id)))),
   },
 };
+
+// Solo administrador: anula la mesa o el pedido completo, con lo que alguien haya pagado aparte.
+export async function anularMesa(id) {
+  const c = await rpc('ver_comanda', { p_id: Number(id) });
+  const nombre = c.parte_de ? `el pago aparte N.º ${c.numero}` : destino(c);
+  const cobrado = (c.estado === 'pagada' ? c.total : 0) + c.partes.reduce((s, x) => s + x.total, 0);
+  const vivos = c.items.filter((i) => i.estado !== 'anulado');
+  dialogo({
+    titulo: `Anular ${nombre}`, boton: 'Sí, anular todo', peligro: true,
+    cuerpo: h`<div class="alerta"><b>Atención: se anula todo el pedido y no se puede deshacer.</b>
+        <ul class="efectos">${cobrado > 0 ? h`<li>Ya se cobró: se restan <b>${soles(cobrado)}</b> de las ventas${!c.caja_cerrada && ' y de la caja'}.</li>
+            <li>Si el cliente sí pagó, devuélvele su dinero.</li>` : h`<li>Todavía no se cobra: la mesa se cierra sin cobrar.</li>`}
+          ${c.partes.length > 0 && h`<li>Incluye ${soles(c.partes.reduce((s, x) => s + x.total, 0))} que pagaron aparte.</li>`}
+          ${c.caja_cerrada && h`<li>La caja de esa venta ya se cerró: ese cierre queda como se contó.</li>`}
+          ${vivos.some((i) => i.estado !== 'entregado') && h`<li>Lo que falta preparar sale de Cocina.</li>`}</ul></div>
+      <p><b>N.º ${c.numero}</b>, ${hora(c.creado)}, atendió ${c.usuario}</p>
+      <ul>${[...vivos, ...c.partes.flatMap((x) => x.items)].map((i) => h`<li>${i.cantidad} × ${conJarra(i)}</li>`)}</ul>
+      <label>Motivo <input name="motivo" maxlength="100" autocomplete="off" placeholder="Ej.: mesa repetida por error"></label>`,
+    alEnviar: async ({ motivo }) => {
+      await rpc('anular_comanda', { p_id: c.id, p_motivo: motivo });
+      await refrescar();
+      aviso(`Se anuló ${nombre}.`);
+    },
+  });
+}

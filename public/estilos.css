@@ -64,6 +64,8 @@ input[type=color] { padding: 4px; min-width: 70px; }
 .monto { font-size: 2.2rem; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .vacio { color: var(--suave); }
 .vacio.grande { padding: 48px 0; font-size: 1.2rem; text-align: center; }
+.anular-mesa { color: var(--rojo); border-color: var(--rojo); }
+.efectos { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
 .alerta { background: #fdf0e4; border-radius: 8px; padding: 10px 12px; color: #86431f; }
 .sello { background: var(--lavanda); color: var(--hoja); border-radius: 6px; padding: 2px 8px; font-size: .85rem; font-weight: 600; }
 .anulado, li.anulada { color: var(--suave); }

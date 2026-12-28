@@ -1,8 +1,8 @@
 // Historial: las mesas y los pedidos para llevar que ya se fueron, por día. Lo activo está en Mesas.
 import { h, rpc, soles, hora, hoyLima, nombreMetodo, conJarra, hacer } from './base.js';
-import { refrescar, pintar } from './estado.js';
+import { estado, refrescar, pintar } from './estado.js';
 import { sumarDias, nombreFecha } from './periodos.js';
-import { ticket } from './cobro.js';
+import { ticket, anularMesa } from './cobro.js';
 
 let elegido = null; // null = hoy: si la pantalla queda abierta de un día para otro, avanza sola
 let abierta = null;
@@ -15,12 +15,13 @@ const unicos = (xs) => [...new Set(xs)];
 
 function detalle(c) {
   return h`<div class="detalle-historial">
-    ${c.motivo && h`<p class="alerta">Anulada: ${c.motivo}</p>`}
+    ${c.motivo && h`<p class="alerta">Anulada por ${c.items.findLast((i) => i.anulado_por)?.anulado_por ?? c.usuario}: ${c.motivo}</p>`}
     <ul>${c.items.map((i) => h`<li class="${i.estado === 'anulado' && 'anulado'}"><div class="linea"><span>${i.cantidad} × ${conJarra(i)}</span><span>${soles(i.precio * i.cantidad)}</span></div>
       <small>${[i.categoria, c.mesa && i.llevar && 'Para llevar', i.nota, `pidió ${hora(i.enviado_en)}, ${i.usuario}`, i.estado === 'anulado' && `anulado: ${i.motivo}`].filter(Boolean).join(' · ')}</small></li>`)}
       ${c.partes.map((x) => h`<li><div class="linea"><span>Pagó aparte: ${x.items.map((i) => `${i.cantidad} ${conJarra(i)}`).join(', ')}</span><span>${soles(x.total)}</span></div>
         <div class="linea"><small>N.º ${x.numero} · ${hora(x.cobrado_en)}</small><button class="chico suave" data-a="ticket" data-id="${x.id}">Ticket PDF</button></div></li>`)}</ul>
-    ${c.estado === 'pagada' && h`<div class="linea"><small>Cobró ${c.cajero}${c.pagos.length > 1 && `: ${c.pagos.map((p) => `${nombreMetodo(p.metodo)} ${soles(p.monto)}`).join(', ')}`}</small><button class="chico" data-a="ticket" data-id="${c.id}">Ticket PDF</button></div>`}</div>`;
+    ${c.estado === 'pagada' && h`<div class="linea"><small>Cobró ${c.cajero}${c.pagos.length > 1 && `: ${c.pagos.map((p) => `${nombreMetodo(p.metodo)} ${soles(p.monto)}`).join(', ')}`}</small><button class="chico" data-a="ticket" data-id="${c.id}">Ticket PDF</button></div>`}
+    ${(c.estado === 'pagada' || c.partes.length > 0) && estado.yo.rol === 'admin' && h`<button class="chico anular-mesa" data-a="anular" data-id="${c.id}">Anular ${c.mesa ? 'esta mesa' : 'este pedido'}</button>`}</div>`;
 }
 
 function visita(c) {
@@ -47,6 +48,7 @@ export const historial = {
     mover: ({ id }, el) => hacer(el, () => ir(sumarDias(dia(), Number(id)))),
     buscar: (_, el) => hacer(el, () => ir(document.getElementById('fecha-historial').value || hoyLima())),
     ver: ({ id }) => { abierta = abierta === Number(id) ? null : Number(id); pintar(); },
+    anular: ({ id }, el) => hacer(el, () => anularMesa(id)),
     ticket: ({ id }, el) => hacer(el, async () => ticket(await rpc('ver_comanda', { p_id: Number(id) }))),
   },
 };
