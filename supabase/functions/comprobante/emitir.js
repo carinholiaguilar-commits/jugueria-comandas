@@ -1,4 +1,4 @@
-// El flujo de emisión, igual para todos los proveedores. La demo y las pruebas usan este mismo archivo con un proveedor de mentira.
+// El flujo de emisión, igual para todos los proveedores.
 import { CONECTORES, enLetras, textoQr } from './conectores.js';
 
 const NOMBRES = { nubefact: 'Nubefact', factus: 'Factus', otro: 'tu proveedor' };

@@ -4,12 +4,7 @@
   "private": true,
   "description": "Comandas para juguería: mesero, cocina, caja y administrador. Supabase + Cloudflare Pages.",
   "type": "module",
-  "scripts": {
-    "demo": "node demo/servidor.js",
-    "test": "node --test"
-  },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.3",
     "@fontsource-variable/montserrat": "^5.3.1",
     "@fontsource-variable/oswald": "^5.3.1",
     "@fontsource/alfa-slab-one": "^5.3.1",

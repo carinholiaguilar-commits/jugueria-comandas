@@ -10,19 +10,6 @@ Web estática (sin framework) en **Cloudflare Pages** + base, login y tiempo rea
 | **Administrador** | Todo lo anterior + ventas por día, semana, mes, año o de fecha a fecha, también marca en cocina, productos con foto, precios, personal de trabajo, anulaciones y QR |
 | **Cliente** | Escanea el QR y ve la carta en `/carta`, siempre con los precios del momento |
 
-## Probar sin crear nada
-
-```
-npm install
-npm run demo
-```
-
-Es una copia local para probar cada cambio antes de subirlo: no toca la base real.
-
-Con `npm run demo`, abre http://localhost:3000. Usuarios `admin`, `caja`, `cocina`, `mesero` y `ana` (otro mozo); la contraseña de cada uno es `demo-` y su usuario (`demo-caja`). Cada pestaña puede tener un usuario distinto. Los datos se borran al cerrar. La carta está en http://localhost:3000/carta.
-
-`npm test` prueba las reglas del negocio y los permisos en un Postgres real.
-
 ## Puesta en marcha
 
 ### 1. Supabase
@@ -38,7 +25,7 @@ Con `npm run demo`, abre http://localhost:3000. Usuarios `admin`, `caja`, `cocin
 7. **Project Settings → API Keys:** copia la URL y la clave **publishable** en `public/js/config.js`. Esa clave es pública. La `secret` y la `service_role` no van nunca en el repositorio.
 
 ### 2. GitHub
-El repositorio es **público**: nunca subas claves secretas, y ten en cuenta que cualquiera puede ver el código y la demo. Desde esta carpeta, la primera vez:
+El repositorio es **público**: nunca subas claves secretas, y ten en cuenta que cualquiera puede ver el código. Desde esta carpeta, la primera vez:
 ```
 git init -b main
 git add .
@@ -71,7 +58,6 @@ public/               lo único que se publica
   _headers            cabeceras de seguridad de Cloudflare
 supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo
 supabase/functions/   equipo: cuentas y contraseñas · comprobante: envía a SUNAT por tu proveedor · consulta-documento: busca DNI y RUC
-demo/, test/          copia local para probar y pruebas; no se publican como web
 ```
 
 - **Seguridad:** RLS en todas las tablas y ninguna se puede leer directo. La web solo llama a funciones SQL que revisan el rol. Sin sesión solo responde `carta_publica`.

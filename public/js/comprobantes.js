@@ -89,7 +89,7 @@ export async function imprimirComprobante(c) {
   const f = await rpc('ver_facturacion');
   const t = document.getElementById('ticket');
   t.className = 'hoja-ticket';
-  t.innerHTML = h`${window.DEMO && h`<p><b>DEMOSTRACIÓN. SIN VALOR.</b></p>`}<h1>${f.nombre_comercial || estado.tablero.config.negocio}</h1>
+  t.innerHTML = h`<h1>${f.nombre_comercial || estado.tablero.config.negocio}</h1>
     <p>${f.razon_social}<br>RUC ${f.ruc}<br>${[f.direccion, f.distrito, f.provincia, f.departamento].filter(Boolean).join(', ')}</p>
     <p><b>${TITULOS[c.tipo]}<br>${numeroDe(c)}</b><br>${fechaHora(c.emitido_en)}</p>
     ${c.ref && h`<p>Corrige: ${nombreDe(c.ref)}<br>Motivo: ${c.sustento}</p>`}
@@ -220,7 +220,7 @@ async function mostrarConexion() {
   const el = document.getElementById('conexion');
   if (!el) return;
   el.className = r.listo ? 'conectado' : 'alerta';
-  el.textContent = r.listo ? (window.DEMO ? 'Demostración: el envío es de mentira, nada llega a SUNAT.' : 'El proveedor tiene sus claves puestas. Haz la primera prueba con tu cuenta de pruebas.')
+  el.textContent = r.listo ? 'El proveedor tiene sus claves puestas. Haz la primera prueba con tu cuenta de pruebas.'
     : r.faltan?.length ? `Falta poner en Supabase: ${r.faltan.join(', ')}. Mientras tanto los comprobantes quedan guardados sin enviar.` : r.mensaje ?? 'Elige tu proveedor para empezar.';
 }
 export const facturacion = {

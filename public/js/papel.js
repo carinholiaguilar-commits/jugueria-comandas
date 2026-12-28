@@ -93,7 +93,6 @@ function dibujarTicket(g, c, logo) {
     y += 26;
   };
 
-  if (window.DEMO) { texto('DEMOSTRACIÓN. SIN VALOR.', { f: '700 30px Montserrat', color: NARANJA }); y += 10; }
   g.drawImage(logo, (ANCHO - 500) / 2, y, 500, 500 * logo.naturalHeight / logo.naturalWidth);
   y += 500 * logo.naturalHeight / logo.naturalWidth + 22;
   texto(estado.tablero.config.negocio, { f: '400 70px Lobster', color: VERDE, alto: 1.2 });
