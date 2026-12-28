@@ -231,11 +231,12 @@ export const ajustes = {
   html: () => h`<section class="papel angosto"><h1>Ajustes</h1>
     <label>Nombre del negocio <input id="negocio" maxlength="40" value="${datos.config.negocio}"></label>
     ${NUMEROS.map(([k, texto, max]) => h`<label>${texto} <input id="${k}" type="number" inputmode="numeric" min="1" max="${max}" value="${datos.config[k]}"></label>`)}
+    <label>Caja chica: el sencillo con el que se abre cada día (S/) <input id="caja_chica" inputmode="decimal" autocomplete="off" value="${aCampo(datos.config.caja_chica)}"></label>
     <button class="principal ancho" data-a="guardar">Guardar ajustes</button></section>`,
   acciones: {
     guardar: (_, el) => hacer(el, async () => {
       const v = (id) => document.getElementById(id).value;
-      await rpc('guardar_config', { p: { negocio: v('negocio'), ...Object.fromEntries(NUMEROS.map(([k]) => [k, Math.trunc(Number(v(k)))])) } });
+      await rpc('guardar_config', { p: { negocio: v('negocio'), caja_chica: leerMonto(v('caja_chica') || '0', 'la caja chica'), ...Object.fromEntries(NUMEROS.map(([k]) => [k, Math.trunc(Number(v(k)))])) } });
       await guardado('Ajustes guardados');
     }),
   },

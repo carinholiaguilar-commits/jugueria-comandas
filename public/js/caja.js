@@ -1,5 +1,5 @@
 // Apertura, gastos, ventas del turno y cierre de caja.
-import { h, rpc, soles, hora, METODOS, FACTURACION_LISTA, dialogo, leerMonto, hacer, aviso, destino } from './base.js';
+import { h, rpc, soles, aCampo, hora, METODOS, FACTURACION_LISTA, dialogo, leerMonto, hacer, aviso, destino } from './base.js';
 import { estado, refrescar } from './estado.js';
 import { ticket, anularMesa } from './cobro.js';
 import { abrirComprobante } from './comprobantes.js';
@@ -17,15 +17,15 @@ export default {
   cargar: async () => { k = await rpc('ver_caja'); },
   html() {
     if (!k) {
-      return h`<div class="papel angosto"><h1>La caja está cerrada</h1><p>Cuenta el efectivo con el que empiezas (sencillo) y abre la caja.</p>
-        <label>Efectivo inicial <input id="inicial" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+      return h`<div class="papel angosto"><h1>La caja está cerrada</h1><p>Cuenta el sencillo de la caja chica. Si no es este monto, corrígelo antes de abrir.</p>
+        <label>Caja chica <input id="inicial" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${aCampo(estado.tablero.config.caja_chica)}"></label>
         <button class="principal ancho" data-a="abrir">Abrir caja</button></div>`;
     }
     return h`<div class="titulo"><div><h1>Caja abierta</h1><p>${k.usuario}, desde las ${hora(k.abierta_en)}</p></div>
         <div class="linea"><button data-a="gasto">Registrar gasto</button><button data-a="ingreso">Ingresar efectivo</button><button class="principal" data-a="cerrar">Cerrar caja</button></div></div>
       <div class="dos">
         <section class="papel"><h2>Efectivo que debe haber</h2><p class="monto">${soles(k.esperado)}</p>
-          <p class="linea"><span>Inicial</span><span>${soles(k.inicial)}</span></p>
+          <p class="linea"><span>Caja chica</span><span>${soles(k.inicial)}</span></p>
           <p class="linea"><span>Ventas en efectivo</span><span>${soles(k.por_metodo.efectivo ?? 0)}</span></p>
           <p class="linea"><span>Ingresos</span><span>${soles(k.ingresos)}</span></p>
           <p class="linea"><span>Gastos</span><span>− ${soles(k.gastos)}</span></p>
@@ -58,6 +58,10 @@ export default {
           const r = await rpc('cerrar_caja', { p_contado: leerMonto(contado) });
           await refrescar();
           aviso(r.diferencia === 0 ? 'Caja cerrada. Cuadra exacto.' : `Caja cerrada. ${r.diferencia > 0 ? 'Sobran' : 'Faltan'} ${soles(Math.abs(r.diferencia))}.`, r.diferencia ? 'mal' : 'bien');
+          const chica = estado.tablero.config.caja_chica;
+          if (chica > 0) dialogo({ titulo: 'Para mañana', cuerpo: r.contado >= chica
+            ? h`<p>Deja <b>${soles(chica)}</b> de caja chica y retira <b>${soles(r.contado - chica)}</b>.</p>`
+            : h`<p>La caja chica es de ${soles(chica)} y contaste ${soles(r.contado)}: hay que completar <b>${soles(chica - r.contado)}</b>.</p>` });
         },
       });
     },
