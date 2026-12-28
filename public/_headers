@@ -1,0 +1,13 @@
+/*
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cache-Control: no-cache
+
+/img/*
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+
+/fuentes/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

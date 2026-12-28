@@ -1,0 +1,12 @@
+# Para la herramienta de Supabase (npx supabase functions deploy).
+# "Verify JWT" va apagado porque solo entiende las claves antiguas; cada función revisa el rol de quien llama.
+project_id = "jugueria-comandas"
+
+[functions.equipo]
+verify_jwt = false
+
+[functions.comprobante]
+verify_jwt = false
+
+[functions.consulta-documento]
+verify_jwt = false

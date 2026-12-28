@@ -1,0 +1,2 @@
+{ "name": "Frutoping · Comandas", "short_name": "Frutoping", "lang": "es", "start_url": "/", "display": "standalone", "background_color": "#fbf1cd", "theme_color": "#ffffff",
+  "icons": [{ "src": "/icono.png", "sizes": "512x512", "type": "image/png" }] }

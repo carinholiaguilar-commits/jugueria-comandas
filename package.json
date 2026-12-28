@@ -1,0 +1,22 @@
+{
+  "name": "jugueria-comandas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Comandas para juguería: mesero, cocina, caja y administrador. Supabase + Cloudflare Pages.",
+  "type": "module",
+  "scripts": {
+    "demo": "node demo/servidor.js",
+    "html": "node demo/empaquetar.js",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@fontsource-variable/montserrat": "^5.3.1",
+    "@fontsource-variable/oswald": "^5.3.1",
+    "@fontsource/alfa-slab-one": "^5.3.1",
+    "@fontsource/lobster": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.1",
+    "esbuild": "^0.28.2",
+    "qrcode-generator": "^2.0.4"
+  }
+}

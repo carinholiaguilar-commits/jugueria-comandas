@@ -1,0 +1,13 @@
+/* Identidad de Frutoping: la usan el sistema, la carta virtual y el cartel del QR. */
+@font-face { font-family: Lobster; src: url(/fuentes/lobster.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Montserrat; src: url(/fuentes/montserrat.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  /* Versión pastel de los colores del afiche: los tonos claros van de fondo y siempre con texto oscuro. */
+  --hoja: #2f4238; --verde: #4a7460; --crema: #f6efe0; /* el mismo crema del fondo de las fotos */
+  --menta: #d3e5d3; --durazno: #fadcc0; --lavanda: #e0d6ef; --rosa: #f3cfcb; --vainilla: #f8e8ad;
+  --naranja: #a9522c; --rojo: #a8443f; --suave: #63706a; --linea: #e5e2d6;
+  font-family: Montserrat, "Segoe UI", system-ui, sans-serif;
+  color: var(--hoja);
+}
+.logo { display: block; width: 100%; height: auto; }
+.portada { object-fit: cover; object-position: 50% 70%; }
