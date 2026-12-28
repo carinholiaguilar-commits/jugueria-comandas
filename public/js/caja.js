@@ -1,7 +1,7 @@
 // Apertura, gastos, ventas del turno y cierre de caja.
-import { h, rpc, soles, hora, METODOS, dialogo, leerMonto, pedirMotivo, hacer, aviso, destino } from './base.js';
+import { h, rpc, soles, hora, METODOS, FACTURACION_LISTA, dialogo, leerMonto, pedirMotivo, hacer, aviso, destino } from './base.js';
 import { estado, refrescar } from './estado.js';
-import { imprimir } from './cobro.js';
+import { ticket } from './cobro.js';
 import { abrirComprobante } from './comprobantes.js';
 
 let k = null;
@@ -36,7 +36,7 @@ export default {
           <p class="linea total"><b>Total</b><b>${soles(Object.values(k.por_metodo).reduce((s, v) => s + v, 0))}</b></p>
           ${k.ventas.length ? h`<ul>${k.ventas.map((v) => h`<li class="${v.estado}"><div class="linea"><span>N.º ${v.numero} · ${destino(v)}${v.parte && ' (una parte)'}</span><b>${soles(v.total)}</b></div>
             <div class="linea"><small>${hora(v.cobrado_en)} · ${v.metodos ?? ''}${v.estado === 'anulada' && ' · Anulada'}</small>
-            <span>${v.estado === 'pagada' && h`<button class="chico suave" data-a="ticket" data-id="${v.id}">Ticket</button>`}${v.estado === 'pagada' && estado.tablero.factura && h`<button class="chico suave" data-a="comprobante" data-id="${v.id}">Comprobante</button>`}${v.estado === 'pagada' && estado.yo.rol === 'admin' && h`<button class="chico suave" data-a="anular" data-id="${v.id}" data-numero="${v.numero}">Anular</button>`}</span></div></li>`)}</ul>` : h`<p class="vacio">Todavía no hay ventas en este turno.</p>`}
+            <span>${v.estado === 'pagada' && h`<button class="chico suave" data-a="ticket" data-id="${v.id}">Ticket PDF</button>`}${v.estado === 'pagada' && estado.tablero.factura && FACTURACION_LISTA && h`<button class="chico suave" data-a="comprobante" data-id="${v.id}">Comprobante</button>`}${v.estado === 'pagada' && estado.yo.rol === 'admin' && h`<button class="chico suave" data-a="anular" data-id="${v.id}" data-numero="${v.numero}">Anular</button>`}</span></div></li>`)}</ul>` : h`<p class="vacio">Todavía no hay ventas en este turno.</p>`}
         </section>
       </div>`;
   },
@@ -44,7 +44,7 @@ export default {
     abrir: (_, el) => hacer(el, async () => { await rpc('abrir_caja', { p_inicial: leerMonto(document.getElementById('inicial').value || '0') }); await refrescar(); }),
     gasto: () => movimiento('gasto', 'Registrar gasto', 'Ej.: fruta, hielo, servilletas'),
     ingreso: () => movimiento('ingreso', 'Ingresar efectivo', 'Ej.: más sencillo'),
-    ticket: ({ id }, el) => hacer(el, async () => imprimir(await rpc('ver_comanda', { p_id: Number(id) }))),
+    ticket: ({ id }, el) => hacer(el, async () => ticket(await rpc('ver_comanda', { p_id: Number(id) }))),
     comprobante: ({ id }, el) => hacer(el, () => abrirComprobante(k.ventas.find((v) => v.id === Number(id)))),
     anular: ({ id, numero }) => pedirMotivo(`Anular la venta N.º ${numero}`, async (p_motivo) => { await rpc('anular_comanda', { p_id: Number(id), p_motivo }); await refrescar(); }),
     cerrar: () => {

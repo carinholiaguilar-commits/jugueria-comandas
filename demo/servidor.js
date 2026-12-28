@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, normalize, extname, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { crearBase, crearUsuario, llamar, servicio, EQUIPO } from './base.js';
+import { crearBase, crearUsuario, guardarFoto, llamar, servicio, EQUIPO } from './base.js';
 import { proveedorFalso, secretoDemo, NEGOCIO_DEMO } from './proveedor.js';
 import { crearEmisor } from '../supabase/functions/comprobante/emitir.js';
 
@@ -16,6 +16,7 @@ const CONFIG = "export const SUPABASE_URL = location.origin + '/demo'; export co
 const db = await crearBase();
 await llamar(db, EQUIPO[0].id, 'guardar_facturacion', { p: NEGOCIO_DEMO });
 const emisor = crearEmisor({ rpc: (nombre, args) => servicio(db, nombre, args), pedir: proveedorFalso(), secreto: secretoDemo });
+const fotos = new Map(); // las que se suben en esta demo
 const pantallas = new Set();
 const avisar = () => pantallas.forEach((p) => p.write('data: 1\n\n'));
 const claves = new Map((await db.query('select id, usuario from public.perfiles')).rows.map((u) => [u.id, `demo-${u.usuario}`]));
@@ -50,7 +51,7 @@ const acciones = {
 };
 
 createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://local');
+  const { pathname, searchParams } = new URL(req.url, 'http://local');
   try {
     if (pathname === '/demo/eventos') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' });
@@ -72,6 +73,16 @@ createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(await llamar(db, null, 'carta_publica')));
     }
+    const subida = /^\/demo\/subir\/([\w.-]+)$/.exec(pathname)?.[1];
+    if (subida && req.method === 'POST') {
+      try { await guardarFoto(db, searchParams.get('yo'), subida); } catch (e) { return res.writeHead(403).end(e.message); }
+      const partes = [];
+      for await (const parte of req) partes.push(parte);
+      fotos.set(subida, Buffer.concat(partes));
+      return res.writeHead(200).end();
+    }
+    const foto = fotos.get(pathname.replace('/demo/storage/v1/object/public/fotos/', ''));
+    if (foto) return res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(foto);
     let datos;
     let ruta = normalize(join(PUBLICO, { '/': 'index.html', '/carta': 'carta.html' }[pathname] ?? pathname));
     if (pathname === '/js/config.js') datos = CONFIG;

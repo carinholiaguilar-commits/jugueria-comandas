@@ -6,8 +6,8 @@ Web estática (sin framework) en **Cloudflare Pages** + base, login y tiempo rea
 |---|---|
 | **Mozo** | Entra siempre a la carta, busca o elige, arma el pedido y lo envía a una mesa nueva, a una abierta o para llevar; entrega y pide la cuenta |
 | **Cocina** | Recibe los pedidos al instante, ordenados por espera; marca lo que sale y lo agotado |
-| **Caja** | Abre y cierra caja, cobra todo o por separado (efectivo, Yape, Plin, tarjeta o mixto), calcula el vuelto, registra gastos, imprime ticket o emite boleta y factura |
-| **Administrador** | Todo lo anterior + resumen de ventas, también marca en cocina, productos y precios, equipo, anulaciones, notas de crédito, datos de facturación y QR |
+| **Caja** | Abre y cierra caja, cobra todo o por separado (efectivo, Yape, Plin o mixto), calcula el vuelto, registra gastos, descarga el ticket en PDF |
+| **Administrador** | Todo lo anterior + ventas por día, semana, mes, año o de fecha a fecha, también marca en cocina, productos con foto, precios, personal de trabajo, anulaciones y QR |
 | **Cliente** | Escanea el QR y ve la carta en `/carta`, siempre con los precios del momento |
 
 ## Probar sin crear nada
@@ -17,7 +17,7 @@ npm install
 npm run demo
 ```
 
-Para enseñarlo sin instalar nada, `npm run html` crea `entrega/frutoping-sistema-demo.html`: el sistema funcionando en un solo archivo, con datos de ejemplo que se reinician al recargar.
+Es una copia local para probar cada cambio antes de subirlo: no toca la base real.
 
 Con `npm run demo`, abre http://localhost:3000. Usuarios `admin`, `caja`, `cocina`, `mesero` y `ana` (otro mozo); la contraseña de cada uno es `demo-` y su usuario (`demo-caja`). Cada pestaña puede tener un usuario distinto. Los datos se borran al cerrar. La carta está en http://localhost:3000/carta.
 
@@ -27,7 +27,7 @@ Con `npm run demo`, abre http://localhost:3000. Usuarios `admin`, `caja`, `cocin
 
 ### 1. Supabase
 1. Crea el proyecto (región São Paulo, la más cercana a Perú).
-2. **SQL Editor:** ejecuta en orden los cuatro archivos de `supabase/migrations/`.
+2. **SQL Editor:** ejecuta en orden los archivos de `supabase/migrations/`.
 3. **Authentication → Sign In / Providers:** desactiva *Allow new users to sign up*. Las cuentas las crea solo el administrador.
 4. **Authentication → Users → Add user:** crea la cuenta del dueño con su correo (marca *Auto Confirm User*).
 5. **SQL Editor:** dale el rol de administrador:
@@ -69,9 +69,9 @@ public/               lo único que se publica
   index.html          sistema (js/app.js y una pantalla por archivo)
   marca.css, js/marca.js, img/, fuentes/   identidad de Frutoping
   _headers            cabeceras de seguridad de Cloudflare
-supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación
+supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo
 supabase/functions/   equipo: cuentas y contraseñas · comprobante: envía a SUNAT por tu proveedor · consulta-documento: busca DNI y RUC
-demo/, test/          demo local y pruebas; no se publican como web
+demo/, test/          copia local para probar y pruebas; no se publican como web
 ```
 
 - **Seguridad:** RLS en todas las tablas y ninguna se puede leer directo. La web solo llama a funciones SQL que revisan el rol. Sin sesión solo responde `carta_publica`.
@@ -86,10 +86,10 @@ demo/, test/          demo local y pruebas; no se publican como web
 - **Cobro por separado:** lo que paga una persona pasa a una comanda propia, ya cobrada y enlazada a la mesa; el resto queda con su total nuevo. Reintentar no cobra dos veces.
 - **Eliminar:** nunca borra historia; saca del sistema y se puede restaurar.
 - **Inactividad:** a los 5 minutos sin uso, la pantalla del mozo vuelve a la carta sin perder lo que estaba marcando.
-- **Fotos:** `public/img/carta/pNN.webp`, generadas con IA (Google Flow). Para poner una real, reemplaza el archivo con el mismo nombre (cuadrada, 320 px). Los productos nuevos muestran un dibujo con sus colores.
+- **Fotos:** `public/img/carta/pNN.webp`, generadas con IA (Google Flow). Las que toma o sube el administrador van al bucket `fotos` de Supabase Storage con nombre `f-…`. Sin foto se muestra un dibujo.
 
 ## Límites de esta versión
-- La facturación está lista para conectar, pero **todavía no se probó con un proveedor real ni con SUNAT**. El ticket es un documento interno.
+- La facturación está hecha pero oculta: dice "Próximamente". Se enciende con `FACTURACION_LISTA` en `public/js/base.js`. **Todavía no se probó con un proveedor real ni con SUNAT**. El ticket es un documento interno.
 - No controla inventario de insumos ni acepta pedidos del cliente desde el QR: el QR es solo para ver la carta.
 - El plan gratuito de Supabase no incluye copias de seguridad automáticas.
 

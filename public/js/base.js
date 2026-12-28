@@ -44,7 +44,11 @@ export const hora = (iso) => new Date(iso).toLocaleTimeString('es-PE', { hour: '
 export const fechaHora = (iso) => new Date(iso).toLocaleString('es-PE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Lima' });
 export const hoyLima = () => new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
 
-export const METODOS = [['efectivo', 'Efectivo'], ['yape', 'Yape'], ['plin', 'Plin'], ['tarjeta', 'Tarjeta']];
+// Por ahora no se cobra con tarjeta. Para volver a ofrecerla basta con agregar ['tarjeta', 'Tarjeta']: la base ya la acepta.
+export const METODOS = [['efectivo', 'Efectivo'], ['yape', 'Yape'], ['plin', 'Plin']];
+export const nombreMetodo = (m) => METODOS.find(([x]) => x === m)?.[1] ?? 'Tarjeta';
+// Boletas y facturas por SUNAT: todo está hecho y guardado, pero todavía no se usa. Con true vuelven a verse.
+export const FACTURACION_LISTA = false;
 export const ROLES = { admin: 'Administrador', caja: 'Caja', cocina: 'Cocina', mesero: 'Mozo' };
 export const destino = (c) => c.mesa ?? (c.cliente ? `Para llevar: ${c.cliente}` : 'Para llevar');
 

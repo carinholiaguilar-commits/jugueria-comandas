@@ -5,20 +5,21 @@ import { chips, porSeccion, enCuadros } from './salon.js';
 
 // Un ticket es una tanda: lo que se pidió de una sola vez.
 function tickets() {
+  // Primero lo que llegó primero: así cocina prepara y el mozo lleva en el orden en que pidieron.
   return juntas().flatMap((c) => [...new Set(c.items.map((i) => i.tanda))].map((tanda) => {
     const items = c.items.filter((i) => i.tanda === tanda);
     return { c, tanda, items, desde: items[0].enviado_en };
-  }));
+  })).sort((a, b) => new Date(a.desde) - new Date(b.desde) || a.items[0].id - b.items[0].id);
 }
 const tiene = (t, ...estados) => t.items.some((i) => estados.includes(i.estado));
 
-function ticket(t) {
+function ticket(t, i) {
   const min = minutosDesde(t.desde);
   const { min_aviso: pronto, min_demora: demora } = estado.tablero.config;
   const nivel = min >= demora ? 'nivel-rojo' : min >= pronto ? 'nivel-naranja' : 'nivel-verde';
   const de = (...e) => t.items.filter((i) => e.includes(i.estado)).map((i) => i.id).join();
   return h`<article class="ticket ${nivel}">
-    <header><div><strong>${destino(t.c)}</strong><span>N.º ${t.c.numero}${t.tanda > 1 && ' · agregado'} · ${t.items[0].usuario}</span></div>
+    <header><span class="turno" aria-label="Turno ${i + 1}">${i + 1}</span><div>${i === 0 && h`<small class="primero">Atender primero</small>`}<strong>${destino(t.c)}</strong><span>Pidió ${hora(t.desde)} · N.º ${t.c.numero}${t.tanda > 1 && ' · agregado'} · ${t.items[0].usuario}</span></div>
       <b>${min} min${nivel === 'nivel-rojo' && h`<small>Demorado</small>`}</b></header>
     <ul>${t.items.filter((i) => i.estado !== 'entregado').map((i) => h`<li><button class="${i.estado}" data-a="item" data-id="${i.id}" data-estado="${i.estado}" ${i.estado === 'anulado' && h`disabled`}>
       <span class="cuanto">${i.cantidad}</span>
@@ -39,12 +40,12 @@ const avanzar = (el, ids, p_estado) => hacer(el, async () => { await rpc('avanza
 export const cocina = {
   html() {
     const todos = tickets();
-    const activos = todos.filter((t) => tiene(t, 'pendiente', 'preparando')).sort((a, b) => a.desde.localeCompare(b.desde));
+    const activos = todos.filter((t) => tiene(t, 'pendiente', 'preparando'));
     const listos = todos.filter((t) => tiene(t, 'listo') && !tiene(t, 'pendiente', 'preparando'));
-    return h`<div class="titulo"><h1>Por preparar</h1><p>${activos.length ? `${activos.length} ${activos.length === 1 ? 'ticket' : 'tickets'}` : ''}</p></div>
+    return h`<div class="titulo"><h1>Por preparar</h1><p>${activos.length ? `${activos.length} ${activos.length === 1 ? 'pedido' : 'pedidos'}, en orden de llegada` : ''}</p></div>
       ${activos.length ? h`<div class="tickets">${activos.map(ticket)}</div>` : h`<p class="vacio grande">Todo al día. Los pedidos nuevos aparecen aquí solos.</p>`}
-      ${listos.length > 0 && h`<h2>Salieron de cocina, falta entregar</h2><div class="listos">${listos.map((t) => h`<div class="papel linea">
-        <span class="salio"><i aria-hidden="true">✓</i><span><b>${destino(t.c)}</b> · ${t.items.filter((i) => i.estado === 'listo').map((i) => `${i.cantidad} ${conJarra(i)} (${i.categoria})`).join(', ')}<small>${t.items.filter((i) => i.estado === 'listo').slice(-1).map((i) => `Salió ${hora(i.listo_en)}, marcó ${i.listo_por}`)}</small></span></span>
+      ${listos.length > 0 && h`<div><h2>Salieron de cocina, falta entregar</h2><p>Llévalos en este orden.</p></div><div class="listos">${listos.map((t, i) => h`<div class="papel linea">
+        <span class="salio"><i>${i + 1}</i><span><b>${destino(t.c)}</b> · pidió ${hora(t.desde)} · ${t.items.filter((i) => i.estado === 'listo').map((i) => `${i.cantidad} ${conJarra(i)} (${i.categoria})`).join(', ')}<small>${t.items.filter((i) => i.estado === 'listo').slice(-1).map((i) => `Salió ${hora(i.listo_en)}, marcó ${i.listo_por}`)}</small></span></span>
         <button class="chico suave" data-a="avanzar" data-ids="${t.items.filter((i) => i.estado === 'listo').map((i) => i.id).join()}" data-estado="preparando">Deshacer</button></div>`)}</div>`}`;
   },
   acciones: {

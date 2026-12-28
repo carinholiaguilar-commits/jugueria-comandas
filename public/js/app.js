@@ -1,5 +1,5 @@
 // Arranque: sesión, navegación por rol y actualización en vivo.
-import { h, crudo, sb, hacer, rpc, configurado, amigable, aviso, sonar, ROLES, destino } from './base.js';
+import { h, crudo, FACTURACION_LISTA, sb, hacer, rpc, configurado, amigable, aviso, sonar, ROLES, destino } from './base.js';
 import { DOMINIO } from './config.js';
 import { estado, conectar } from './estado.js';
 import { LOGO } from './marca.js';
@@ -9,13 +9,16 @@ import { cocina, agotados } from './cocina.js';
 import { cobrar } from './cobro.js';
 import { comprobantes, facturacion } from './comprobantes.js';
 import { cartaQr } from './qr.js';
-import { inicio, resumen, productos, personas, ajustes } from './admin.js';
+import { resumen } from './ventas.js';
+import { inicio, productos, personas, ajustes } from './admin.js';
 import { icono } from './iconos.js';
 
+const proximamente = (titulo) => ({ acciones: {}, html: () => h`<section class="papel angosto proximamente">${icono('facturacion')}<h1>${titulo}</h1><p class="sello">Próximamente</p>
+  <p>Aquí podrás emitir boletas y facturas electrónicas. Mientras tanto, cada venta tiene su ticket en PDF.</p></section>` });
 const VISTAS = {
   inicio: ['Inicio', inicio], resumen: ['Ventas', resumen], pedir: ['Carta', pedir], mesas: ['Mesas', mesas], cocina: ['Cocina', cocina], agotados: ['Agotados', agotados],
-  cobrar: ['Cobrar', cobrar], caja: ['Caja', caja], productos: ['Productos', productos], qr: ['Carta QR', cartaQr], personas: ['Personas', personas], ajustes: ['Ajustes', ajustes],
-  comprobantes: ['Comprobantes', comprobantes], facturacion: ['Facturación', facturacion],
+  cobrar: ['Cobrar', cobrar], caja: ['Caja', caja], productos: ['Productos', productos], qr: ['Carta QR', cartaQr], personas: ['Personal', personas], ajustes: ['Ajustes', ajustes],
+  comprobantes: ['Comprobantes', FACTURACION_LISTA ? comprobantes : proximamente('Comprobantes')], facturacion: ['Facturación', FACTURACION_LISTA ? facturacion : proximamente('Facturación')],
 };
 const PESTANAS = {
   mesero: ['pedir', 'mesas'], cocina: ['cocina', 'agotados'], caja: ['cobrar', 'pedir', 'mesas', 'caja', 'comprobantes', 'agotados'],
@@ -45,7 +48,7 @@ function poner(contenido) {
 
 function pagina() {
   const [, vista] = VISTAS[actual];
-  const pestanas = PESTANAS[estado.yo.rol].filter((v) => v !== 'comprobantes' || estado.tablero.factura);
+  const pestanas = PESTANAS[estado.yo.rol].filter((v) => v !== 'comprobantes' || (FACTURACION_LISTA && estado.tablero.factura));
   const marcada = pestanas.includes(actual) ? actual : pestanas[0];
   return h`<header class="barra"><img class="marca-barra" src="/img/logo.webp" alt="${estado.tablero.config.negocio}">
       <nav aria-label="Secciones">${pestanas.map((v) => h`<button data-ir="${v}" ${v === marcada && h`aria-current="page"`}>${icono(v)}${VISTAS[v][0]}</button>`)}</nav>

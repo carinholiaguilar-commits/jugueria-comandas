@@ -1,15 +1,10 @@
-// Prueba las migraciones de Supabase en un Postgres real. Con SIMULADO=1 prueba las mismas reglas en demo/simulado.js.
+// Prueba las migraciones de Supabase en un Postgres real.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { crearBase, llamar as llamarSql, semilla, EQUIPO } from '../demo/base.js';
-import { crearSimulado } from '../demo/simulado.js';
+import { crearBase, guardarFoto, llamar, EQUIPO } from '../demo/base.js';
 
-const SIMULADO = process.env.SIMULADO === '1';
-let simulado;
-let avisos = 0;
-const llamar = async (base, ...a) => (SIMULADO ? simulado.llamar(...a) : llamarSql(base, ...a));
-const pulso = async () => (SIMULADO ? avisos : (await db.query('select n from pulso')).rows[0].n);
+const pulso = async () => (await db.query('select n from pulso')).rows[0].n;
 
 let db, carta;
 const idDe = (rol) => EQUIPO.find((u) => u.rol === rol)?.id ?? null;
@@ -31,7 +26,6 @@ const ids = (c) => c.items.map((i) => i.id);
 
 before(async () => {
   db = await crearBase();
-  if (SIMULADO) { simulado = crearSimulado(await semilla(db)); simulado.escuchar(() => { avisos += 1; }); }
   const extras = (await como('mesero', 'carta')).grupos.find((g) => g.nombre === 'Extras');
   await como('admin', 'guardar_opcion', { p: { grupo_id: extras.id, nombre: 'Algarrobina', precio: 200, activo: true } });
   carta = await como('mesero', 'carta');
@@ -51,7 +45,7 @@ test('sin sesión, sin perfil o desactivado no se entra; y cada rol tiene sus l�
   }
 });
 
-test('las tablas no se pueden leer ni escribir directo; el pulso solo lo ve el equipo', { skip: SIMULADO }, async () => {
+test('las tablas no se pueden leer ni escribir directo; el pulso solo lo ve el equipo', async () => {
   const { rows } = await db.query("select tablename, rowsecurity from pg_tables where schemaname = 'public'");
   assert.ok(rows.length >= 14);
   assert.deepEqual(rows.filter((t) => !t.rowsecurity), []);
@@ -177,17 +171,13 @@ test('lo agotado hoy vuelve solo a las 3 a. m.; lo indefinido no, y cada día se
   const antes = await como('cocina', 'tablero');
   assert.equal(antes.falta_revisar, false);
   // Un día después.
-  if (SIMULADO) simulado.fijarReloj(() => Date.now() + 86_400_000);
-  else {
-    const { rows } = await db.query("select (agotado_hasta at time zone 'America/Lima')::time::text as h, agotado_hasta > now() and agotado_hasta <= now() + interval '1 day' as pronto from productos where nombre = 'Naranja'");
-    assert.deepEqual(rows[0], { h: '03:00:00', pronto: true });
-    await db.exec("update productos set agotado_hasta = agotado_hasta - interval '1 day' where agotado_hasta < 'infinity'; update config set carta_revisada = carta_revisada - 1");
-  }
+  const { rows } = await db.query("select (agotado_hasta at time zone 'America/Lima')::time::text as h, agotado_hasta > now() and agotado_hasta <= now() + interval '1 day' as pronto from productos where nombre = 'Naranja'");
+  assert.deepEqual(rows[0], { h: '03:00:00', pronto: true });
+  await db.exec("update productos set agotado_hasta = agotado_hasta - interval '1 day' where agotado_hasta < 'infinity'; update config set carta_revisada = carta_revisada - 1");
   assert.deepEqual([(await ver('Naranja')).disponible, (await ver('Naranja')).ayer, (await ver('Queso')).agotado], [true, true, 'indefinido']);
   const despues = await como('cocina', 'tablero');
   assert.equal(despues.falta_revisar, true);
   assert.notEqual(despues.carta_v, antes.carta_v, 'las pantallas vuelven a bajar la carta');
-  if (SIMULADO) simulado.fijarReloj(Date.now);
   await como('cocina', 'marcar_agotado', { p_id: id('Queso'), p_estado: 'hay' });
   await como('cocina', 'marcar_agotado', { p_id: id('Sandía'), p_estado: 'hoy' });
 });
@@ -282,9 +272,28 @@ test('administrar la carta y los ajustes', async () => {
 test('la carta virtual se ve sin sesión y no muestra nada interno', async () => {
   const c = await como(null, 'carta_publica');
   assert.equal(c.categorias.length, 8);
-  assert.equal(c.categorias.flatMap((x) => x.productos).length, 73);
+  assert.equal(c.categorias.flatMap((x) => x.productos).length, 77);
   assert.deepEqual(Object.keys(c.categorias[0].productos[0]).sort(), ['descripcion', 'disponible', 'foto', 'nombre', 'precio']);
   assert.ok(!c.categorias[0].productos.some((p) => p.nombre === 'Lúcuma'), 'lo retirado no aparece');
   assert.equal(c.categorias[0].productos.find((p) => p.nombre === 'Sandía').disponible, false);
   await falla(/todavía no tiene precio/, 'mesero', 'enviar_pedido', pedido({ mesa: 'Mesa 4' }, linea('Caldo de gallina')));
+});
+
+test('solo el administrador sube fotos, y solo con el nombre esperado', async () => {
+  const nombre = () => `f-${randomUUID()}.jpg`;
+  await guardarFoto(db, idDe('admin'), nombre());
+  for (const rol of ['mesero', 'cocina', 'caja', 'nadie']) await assert.rejects(guardarFoto(db, idDe(rol), nombre()), /row-level security|permission denied/);
+  await assert.rejects(guardarFoto(db, idDe('admin'), '../otro.html'), /row-level security/);
+});
+
+test('el reporte reparte la misma venta por día, por hora y por sección', async () => {
+  const hoy = new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
+  const r = await como('admin', 'reporte', { p_desde: hoy, p_hasta: hoy });
+  assert.ok(r.total > 0);
+  const suma = (l, k) => l.reduce((s, x) => s + x[k], 0);
+  assert.deepEqual([suma(r.dias, 'total'), suma(r.horas, 'total'), suma(r.secciones, 'monto')], [r.total, r.total, r.total]);
+  assert.equal(r.dias[0].dia, hoy);
+  assert.equal(r.dias[0].ventas, r.ventas);
+  const vacio = await como('admin', 'reporte', { p_desde: '2020-01-01', p_hasta: '2020-01-31' });
+  assert.deepEqual([vacio.dias, vacio.horas, vacio.secciones], [[], [], []]);
 });

@@ -1,10 +1,11 @@
 // Pantallas del administrador. Todas funcionan igual: ver la lista, Nuevo, Editar y Eliminar.
 // Eliminar nunca borra la historia: lo eliminado sale del sistema y se puede restaurar.
-import { h, rpc, equipo, soles, aCampo, fechaHora, hoyLima, METODOS, ROLES, buscador, dialogo, leerMonto, hacer, aviso, foto, errorDeCampo } from './base.js';
+import { h, rpc, equipo, soles, aCampo, ROLES, buscador, dialogo, leerMonto, hacer, aviso, foto as dibujarFoto, errorDeCampo, FACTURACION_LISTA } from './base.js';
 import { estado, refrescar, pintar } from './estado.js';
 import { rutaFoto } from './plantilla.js';
 import { icono } from './iconos.js';
 import { porSeccion } from './salon.js';
+import { prepararFoto, subirFoto } from './fotos.js';
 
 let datos = null;
 const cargarAdmin = async () => { datos = await rpc('ver_admin'); };
@@ -47,76 +48,61 @@ const PUERTAS = [
     ['agotados', '¿Qué hay hoy?', 'Marcar lo agotado o lo que queda poco'], ['caja', 'Caja', 'Abrir, cerrar y anotar gastos']]],
   ['Tu negocio', 'negocio', [
     ['resumen', 'Ventas', 'Cuánto se vendió y qué se pidió más'], ['productos', 'Productos y precios', 'Crear, editar o eliminar de la carta'],
-    ['comprobantes', 'Comprobantes', 'Boletas, facturas y notas de crédito'], ['personas', 'Personas', 'Quién puede entrar al sistema'],
-    ['qr', 'Carta QR', 'Imprimir el cartel para las mesas'], ['facturacion', 'Facturación', 'Tu RUC, tus series y el proveedor'],
+    ['comprobantes', 'Comprobantes', 'Boletas, facturas y notas de crédito'], ['personas', 'Personal de trabajo', 'Tu equipo: quién entra y qué hace'],
+    ['qr', 'Carta QR', 'El cartel para las mesas'], ['facturacion', 'Facturación', 'Tu RUC, tus series y el proveedor'],
     ['ajustes', 'Ajustes', 'Nombre del negocio y tiempos de cocina']]],
 ];
 export const inicio = {
   html: () => h`<div><h1>Hola, ${estado.yo.nombre}</h1><p>¿Qué quieres hacer?</p></div>
-    ${PUERTAS.map(([grupo, clase, puertas]) => h`<section><h2>${grupo}</h2><div class="puertas ${clase}">${puertas.map(([v, titulo, texto]) => h`<button data-ir="${v}">${icono(v)}<span><b>${titulo}</b><small>${texto}</small></span></button>`)}</div></section>`)}`,
+    ${PUERTAS.map(([grupo, clase, puertas]) => h`<section><h2>${grupo}</h2><div class="puertas ${clase}">${puertas.map(([v, titulo, texto]) => h`<button data-ir="${v}">${icono(v)}<span><b>${titulo}</b><small>${!FACTURACION_LISTA && ['comprobantes', 'facturacion'].includes(v) ? 'Próximamente' : texto}</small></span></button>`)}</div></section>`)}`,
   acciones: {},
 };
 
-// ---------- Ventas ----------
-let rep = null;
-let desde = hoyLima();
-let hasta = hoyLima();
-const tabla = (titulo, columnas, filas, vacio) => h`<section class="papel"><h2>${titulo}</h2>${filas.length
-  ? h`<div class="desliza"><table><thead><tr>${columnas.map((c) => h`<th>${c}</th>`)}</tr></thead><tbody>${filas.map((f) => h`<tr>${f.map((v) => h`<td>${v}</td>`)}</tr>`)}</tbody></table></div>`
-  : h`<p class="vacio">${vacio}</p>`}</section>`;
-
-export const resumen = {
-  cargar: async () => { rep = await rpc('reporte', { p_desde: desde, p_hasta: hasta }); },
-  html: () => h`<div class="titulo"><h1>Ventas</h1>
-      <div class="linea fechas"><label>Desde <input type="date" id="desde" value="${desde}" max="${hoyLima()}"></label><label>Hasta <input type="date" id="hasta" value="${hasta}" max="${hoyLima()}"></label><button data-a="ver">Ver</button></div></div>
-    <div class="cifras">
-      <div><span>Se vendió</span><b>${soles(rep.total)}</b></div><div><span>Cuentas cobradas</span><b>${rep.ventas}</b></div>
-      <div><span>Promedio por cuenta</span><b>${rep.ventas ? soles(Math.round(rep.total / rep.ventas)) : '—'}</b></div>
-      <div><span>Demora de cocina</span><b>${rep.minutos === null ? '—' : `${rep.minutos} min`}</b></div></div>
-    <div class="dos">
-      ${tabla('Lo más pedido', ['Producto', 'Sección', 'Cantidad', 'Venta'], rep.productos.map((p) => [p.nombre, p.categoria, p.cantidad, soles(p.monto)]), 'Sin ventas en estas fechas.')}
-      ${tabla('Cómo pagaron', ['Medio', 'Monto'], rep.metodos.map((m) => [METODOS.find(([x]) => x === m.metodo)[1], soles(m.monto)]), 'Sin cobros en estas fechas.')}
-      ${tabla('Quién tomó los pedidos', ['Nombre', 'Cuentas', 'Venta'], rep.equipo.map((e) => [e.nombre, e.ventas, soles(e.monto)]), 'Sin ventas en estas fechas.')}
-      ${tabla('Cierres de caja', ['Cierre', 'Cajero', 'Debía haber', 'Contó', 'Diferencia'], rep.cierres.map((c) => [fechaHora(c.cerrada_en), c.usuario, soles(c.esperado), soles(c.contado), c.contado === c.esperado ? 'Cuadra' : `${c.contado > c.esperado ? 'Sobran' : 'Faltan'} ${soles(Math.abs(c.contado - c.esperado))}`]), 'Sin cierres en estas fechas.')}
-      ${tabla('Anulaciones', ['Comanda', 'Producto', 'Monto', 'Quién', 'Motivo'], rep.anulados.map((a) => [`N.º ${a.numero}`, `${a.cantidad} × ${a.nombre}`, soles(a.monto), a.usuario, a.motivo]), 'Nadie anuló nada en estas fechas.')}
-    </div>`,
-  acciones: {
-    ver: (_, el) => hacer(el, async () => {
-      const [d, a] = ['desde', 'hasta'].map((id) => document.getElementById(id).value);
-      if (!d || !a || d > a) throw errorDeCampo('Revisa las fechas.');
-      [desde, hasta] = [d, a];
-      await refrescar();
-    }),
-  },
-};
-
 // ---------- Productos, precios, secciones y opciones ----------
-const FOTOS = Array.from({ length: 73 }, (_, i) => `p${String(i + 1).padStart(2, '0')}`); // public/img/carta
+const FOTOS = Array.from({ length: 77 }, (_, i) => `p${String(i + 1).padStart(2, '0')}`); // public/img/carta
 const leerPrecio = (v, nombre) => (v?.trim() ? leerMonto(v, nombre) : 0);
 const campoPrecio = (nombre, valor, texto) => h`<label>${texto} <input name="${nombre}" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${valor ? aCampo(valor) : ''}"></label>`;
 const seccionesActivas = () => datos.categorias.filter((c) => c.activo);
 
 function formProducto(p) {
+  let foto = p?.foto ?? '';
+  let nueva = null; // la que se acaba de tomar; se sube recién al guardar
   dialogo({
     titulo: p ? `Editar ${p.nombre}` : 'Nuevo producto', clase: 'alto',
     cuerpo: h`<label>Nombre <input name="nombre" maxlength="60" autocomplete="off" placeholder="Ej.: Jugo de lúcuma" value="${p?.nombre ?? ''}"></label>
-      <label>Sección <select name="categoria_id">${datos.categorias.filter((c) => c.activo || c.id === p?.categoria_id).map((c) => h`<option value="${c.id}" ${c.id === p?.categoria_id && h`selected`}>${c.nombre}</option>`)}</select></label>
+      <label>Sección <span class="con-boton"><select name="categoria_id">${datos.categorias.filter((c) => c.activo || c.id === p?.categoria_id).map((c) => h`<option value="${c.id}" ${c.id === p?.categoria_id && h`selected`}>${c.nombre}</option>`)}</select><button type="button" data-seccion-nueva>${icono('nuevo')}Nueva</button></span></label>
       ${campoPrecio('precio', p?.precio, h`<span data-precio></span>`)}<small>Vacío significa que todavía no se vende.</small>
       <label>Qué lleva (ayuda a encontrarlo al buscar) <input name="descripcion" maxlength="120" autocomplete="off" placeholder="Ej.: lúcuma, leche y hielo" value="${p?.descripcion ?? ''}"></label>
-      <fieldset><legend>Foto</legend><div class="galeria">${['', ...FOTOS].map((f) => h`<label><input type="radio" name="foto" value="${f}" ${f === (p?.foto ?? '') && h`checked`}>${f ? h`<img src="${rutaFoto(f)}" alt="Foto ${f.slice(1)}" width="72" height="72" loading="lazy">` : h`<span>Sin foto</span>`}</label>`)}</div></fieldset>`,
+      <fieldset class="elegir-foto"><legend>Foto</legend>
+        <div class="foto-actual"><img alt="Foto del producto" width="132" height="132"><span>Todavía sin foto</span>
+          <div><label class="boton principal"><input class="oculto" type="file" accept="image/*" capture="environment">${icono('camara')}Tomar foto</label>
+            <label class="boton"><input class="oculto" type="file" accept="image/*">${icono('subir')}Subir foto</label></div></div>
+        <details><summary>Elegir una foto ya cargada</summary><div class="galeria">${['', ...FOTOS].map((x) => h`<label><input type="radio" name="foto" value="${x}" ${x === foto && h`checked`}>${x ? h`<img src="${rutaFoto(x)}" alt="Foto ${x.slice(1)}" width="72" height="72" loading="lazy">` : h`<span>Sin foto</span>`}</label>`)}</div></details></fieldset>`,
     alMontar: (f) => {
+      const ver = (src) => { const img = f.querySelector('.foto-actual img'); img.hidden = !src; if (src) img.src = src; f.querySelector('.foto-actual > span').hidden = !!src; };
+      ver(foto && rutaFoto(foto));
+      f.querySelectorAll('[type=file]').forEach((campo) => {
+        campo.onchange = () => campo.files[0] && hacer(null, async () => {
+          nueva = await prepararFoto(campo.files[0]);
+          campo.value = ''; // para poder elegir otra vez el mismo archivo
+          f.querySelectorAll('[name=foto]:checked').forEach((r) => { r.checked = false; });
+          ver(nueva.toDataURL('image/jpeg', 0.85));
+        });
+      });
+      f.querySelector('.galeria').onchange = (e) => { nueva = null; foto = e.target.value; ver(foto && rutaFoto(foto)); };
+      f.querySelector('[data-seccion-nueva]').onclick = () => formSeccion(null, (c) => { f.categoria_id.add(new Option(c.nombre, c.id, true, true)); actualizar(); });
       const actualizar = () => {
         const { jarras } = datos.categorias.find((c) => c.id === Number(f.categoria_id.value));
         f.querySelector('[data-precio]').textContent = jarras ? 'Precio de la jarra' : 'Precio en soles';
       };
       f.categoria_id.onchange = actualizar;
       actualizar();
-      requestAnimationFrame(() => { const g = f.querySelector('.galeria'); const m = g.querySelector(':checked').parentElement; g.scrollTop = m.offsetTop - g.offsetTop - 80; });
     },
     alEnviar: async (d) => {
       if (!d.nombre.trim()) throw errorDeCampo('Escribe el nombre del producto.');
-      await rpc('guardar_producto', { p: { id: p?.id, nombre: d.nombre, descripcion: d.descripcion, categoria_id: Number(d.categoria_id), foto: d.foto, colores: p?.colores ?? '#f2a33a', activo: p?.activo ?? true,
-        precio: leerPrecio(d.precio, 'el precio') } });
+      const precio = leerPrecio(d.precio, 'el precio');
+      if (nueva) { foto = await subirFoto(nueva); nueva = null; }
+      await rpc('guardar_producto', { p: { id: p?.id, nombre: d.nombre, descripcion: d.descripcion, categoria_id: Number(d.categoria_id), foto, colores: p?.colores ?? '#f2a33a', activo: p?.activo ?? true, precio } });
       await guardado(`${d.nombre.trim()}: guardado`);
     },
   });
@@ -124,7 +110,7 @@ function formProducto(p) {
 
 const COLORES = ['#cfe3c8', '#cbdfee', '#f9dbc3', '#dde7bd', '#f3cfcb', '#ddd2ed', '#f6e6ac', '#e5d5c5'];
 const ICONOS = ['🍹', '🥤', '☕', '🍳', '🥪', '🍔', '🧋', '🍲', '🍰', '🍦', '🍓', '🍍', '🥗', '🍟', '🍕', '⭐'];
-function formSeccion(c) {
+function formSeccion(c, alCrear) {
   const elegir = (nombre, valores, actual, dibujar) => h`<div class="paleta">${[...new Set([actual, ...valores])].filter(Boolean).map((v) => h`<label><input type="radio" name="${nombre}" value="${v}" ${v === actual && h`checked`}>${dibujar(v)}</label>`)}</div>`;
   dialogo({
     titulo: c ? `Editar ${c.nombre}` : 'Nueva sección',
@@ -137,6 +123,7 @@ function formSeccion(c) {
       if (!d.nombre.trim()) throw errorDeCampo('Escribe el nombre de la sección.');
       await rpc('guardar_categoria', { p: { id: c?.id, nombre: d.nombre, icono: d.icono, color: d.color, jarras: !!d.jarras, activo: c?.activo ?? true, grupos: datos.grupos.filter((g) => d[`g${g.id}`]).map((g) => g.id) } });
       await guardado(`${d.nombre.trim()}: guardado`);
+      alCrear?.(datos.categorias.find((x) => x.nombre === d.nombre.trim()));
     },
   });
 }
@@ -157,7 +144,7 @@ let parte = 'productos';
 let busqueda = '';
 const PARTES = { productos: 'Productos', precios: 'Precios', secciones: 'Secciones', opciones: 'Opciones' };
 
-const filaProducto = (p, c) => h`<li class="fila-admin">${foto(p, c)}<span><b>${p.nombre}</b><small>${p.precio ? `${c.jarras ? 'Jarra ' : ''}${soles(p.precio)}` : 'Sin precio: todavía no se vende'}</small></span>${acciones('producto', p)}</li>`;
+const filaProducto = (p, c) => h`<li class="fila-admin">${dibujarFoto(p, c)}<span><b>${p.nombre}</b><small>${p.precio ? `${c.jarras ? 'Jarra ' : ''}${soles(p.precio)}` : 'Sin precio: todavía no se vende'}</small></span>${acciones('producto', p)}</li>`;
 const CUERPOS = {
   productos: () => {
     const lista = (c, ps) => h`<section class="grupo"><h2>${c.nombre} <span class="conteo">${ps.length}</span></h2><ul class="papel">${ps.map((p) => filaProducto(p, c))}</ul></section>`;
@@ -201,7 +188,7 @@ export const productos = {
   },
 };
 
-// ---------- Personas ----------
+// ---------- Personal de trabajo ----------
 const TAREAS = { mesero: 'Toma pedidos y los entrega', cocina: 'Prepara y marca lo que sale', caja: 'Cobra y cuida la caja', admin: 'Puede hacer todo' };
 const elegirRol = (rol) => h`<fieldset><legend>¿Qué hace?</legend><div class="destinos">${Object.entries(ROLES).map(([r, n]) => h`<label class="destino"><input type="radio" name="rol" value="${r}" ${r === rol && h`checked`}><span><b>${n}</b><small>${TAREAS[r]}</small></span></label>`)}</div></fieldset>`;
 
@@ -214,14 +201,14 @@ function formPersona(u) {
 }
 export const personas = {
   cargar: cargarAdmin,
-  html: () => h`<div class="titulo"><h1>Personas</h1><button class="principal" data-a="nueva">${icono('nuevo')}Nueva persona</button></div>
+  html: () => h`<div class="titulo"><h1>Personal de trabajo</h1><button class="principal" data-a="nueva">${icono('nuevo')}Agregar al equipo</button></div>
     <ul class="papel">${datos.usuarios.filter((u) => u.activo).map((u) => h`<li class="fila-admin"><span class="redondo">${u.nombre[0]}</span><span><b>${u.nombre}${u.id === estado.yo.id && ' (tú)'}</b><small>${ROLES[u.rol]} · entra como <b>${u.usuario}</b></small></span>
       ${u.id === estado.yo.id ? h`<span class="botones"><button class="chico" data-a="clave" data-id="${u.id}">${icono('clave')}Contraseña</button></span>` : acciones('persona', u, h`<button class="chico" data-a="clave" data-id="${u.id}">${icono('clave')}Contraseña</button>`)}</li>`)}</ul>
     ${eliminados('persona', datos.usuarios.filter((u) => !u.activo))}`,
   acciones: {
     ...COMUNES,
     nueva: () => dialogo({
-      titulo: 'Nueva persona', boton: 'Crear',
+      titulo: 'Agregar al equipo', boton: 'Crear',
       cuerpo: h`<label>Nombre <input name="nombre" maxlength="40" autocomplete="off" placeholder="Ej.: Rosa"></label>
         <label>Usuario para entrar, sin espacios <input name="usuario" maxlength="20" autocomplete="off" autocapitalize="none" placeholder="Ej.: rosa"></label>
         <label>Contraseña, mínimo 8 letras o números <input name="clave" type="password" autocomplete="new-password"></label>${elegirRol('mesero')}`,

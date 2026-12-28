@@ -1,9 +1,8 @@
-// Facturación: las mismas pruebas para el SQL real y para el simulado de la demo, con proveedores de mentira.
+// Facturación en un Postgres real, con proveedores de mentira.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { crearBase, llamar, servicio, semilla, EQUIPO } from '../demo/base.js';
-import { crearSimulado } from '../demo/simulado.js';
+import { crearBase, llamar, servicio, EQUIPO } from '../demo/base.js';
 import { proveedorFalso, NEGOCIO_DEMO } from '../demo/proveedor.js';
 import { crearEmisor } from '../supabase/functions/comprobante/emitir.js';
 
@@ -11,12 +10,11 @@ const idDe = (rol) => EQUIPO.find((u) => u.rol === rol).id;
 const RUC = '20131312955'; // el de SUNAT, público: sirve para probar el dígito verificador
 const FACTURA = { tipo: 'factura', cliente_tipo: 'ruc', cliente_doc: RUC, cliente_nombre: 'Cliente SAC', cliente_direccion: 'Av. Uno 123' };
 const HOY = new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
-const campos = {};
 
-for (const modo of ['SQL', 'simulado']) describe(modo, () => {
-  let db, sim, carta, red;
-  const como = async (rol, fn, args) => (sim ? sim.llamar(idDe(rol), fn, args) : llamar(db, idDe(rol), fn, args));
-  const interno = async (fn, args) => (sim ? sim.servicio(fn, args) : servicio(db, fn, args));
+describe('facturación', () => {
+  let db, carta, red;
+  const como = async (rol, fn, args) => llamar(db, idDe(rol), fn, args);
+  const interno = async (fn, args) => servicio(db, fn, args);
   const falla = (patron, ...a) => assert.rejects(como(...a), patron);
   const emisor = (pedir, secreto = () => 'x') => crearEmisor({ rpc: interno, pedir, secreto });
   const vender = async (nombre = 'Papaya', cantidad = 1, lineas = 1) => {
@@ -29,7 +27,6 @@ for (const modo of ['SQL', 'simulado']) describe(modo, () => {
 
   before(async () => {
     db = await crearBase();
-    if (modo === 'simulado') sim = crearSimulado(await semilla(db));
     carta = await como('mesero', 'carta');
     await como('caja', 'abrir_caja', { p_inicial: 0 });
     red = proveedorFalso();
@@ -60,7 +57,6 @@ for (const modo of ['SQL', 'simulado']) describe(modo, () => {
     await mal(/DNI tiene 8/, { tipo: 'boleta', cliente_tipo: 'dni', cliente_doc: '123', cliente_nombre: 'Ana' });
     await mal(/Escribe el nombre/, { tipo: 'boleta', cliente_tipo: 'dni', cliente_doc: '12345678' });
     const c = await preparar(v);
-    campos[modo] = Object.keys(c).sort();
     assert.equal(c.numero, null, 'no gasta número hasta enviar');
     assert.equal(c.total, v.total);
     assert.equal(c.base + c.igv, v.total);
@@ -162,7 +158,7 @@ for (const modo of ['SQL', 'simulado']) describe(modo, () => {
     assert.equal((await como('caja', 'comprobante_de', { p_comanda: c.comanda_id })).sunat, 'aceptado');
   });
 
-  test('en la base no se borra ni renumera, y la web no puede tocar la emisión', { skip: modo !== 'SQL' }, async () => {
+  test('en la base no se borra ni renumera, y la web no puede tocar la emisión', async () => {
     const { id } = (await db.query('select id from comprobantes where numero is not null limit 1')).rows[0];
     await assert.rejects(db.query('delete from comprobantes where id = $1', [id]), /no se puede borrar/);
     await assert.rejects(db.query('update comprobantes set numero = 999 where id = $1', [id]), /no se puede cambiar/);
@@ -171,5 +167,3 @@ for (const modo of ['SQL', 'simulado']) describe(modo, () => {
     assert.deepEqual(Object.values(t), [1050, 1500, 1800, 1800, 0]);
   });
 });
-
-test('el simulado devuelve los mismos campos que el SQL', () => assert.deepEqual(campos.simulado, campos.SQL));

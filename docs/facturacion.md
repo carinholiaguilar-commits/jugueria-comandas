@@ -14,6 +14,7 @@ Ninguno se ha probado todavía contra el proveedor real. Empieza siempre con su 
 
 ## Activarla
 
+0. En `public/js/base.js`, cambia `FACTURACION_LISTA` a `true` y sube el cambio: mientras tanto las pantallas dicen "Próximamente".
 1. **SQL Editor:** ejecuta `supabase/migrations/20261227000004_facturacion.sql` después de las otras tres.
 2. **Edge Functions:** crea `comprobante` con sus tres archivos (`index.ts`, `emitir.js`, `conectores.js`) y *Verify JWT* **apagado**: la función revisa el rol.
 3. **Edge Functions → Secrets:** pon los secretos de tu proveedor. Nunca en el código ni en un chat.

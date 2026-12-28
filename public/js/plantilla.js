@@ -1,4 +1,6 @@
 // Plantillas HTML: todo lo que se inserta se escapa solo.
+import { SUPABASE_URL } from './config.js';
+
 class Html { constructor(s) { this.s = s; } toString() { return this.s; } }
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const aTexto = (v) => {
@@ -11,5 +13,6 @@ export const h = (partes, ...valores) => new Html(partes.reduce((s, p, i) => s +
 /** Solo para HTML escrito por nosotros (logo, QR): nunca con datos. */
 export const crudo = (s) => new Html(s);
 
-/** Foto del producto. La demo de un solo archivo las trae dentro, en window.FOTOS. */
-export const rutaFoto = (nombre) => globalThis.FOTOS?.[nombre] ?? `/img/carta/${nombre}.webp`;
+/** Foto del producto: las "f-…" las subió el administrador; las demás vienen con la web. */
+export const rutaFoto = (nombre) =>
+  (nombre.startsWith('f-') ? `${SUPABASE_URL}/storage/v1/object/public/fotos/${nombre}.jpg` : `/img/carta/${nombre}.webp`);

@@ -1,4 +1,4 @@
-// Postgres real dentro de Node (PGlite) con lo mínimo de Supabase simulado: sirve para las pruebas y para la demo local.
+// Postgres real dentro de Node (PGlite) con lo mínimo de Supabase simulado: sirve para las pruebas y para la copia local.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
@@ -20,6 +20,12 @@ export async function crearBase() {
     create schema auth;
     create table auth.users (id uuid primary key, email text);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true), '')::uuid $$;
+    create schema storage;
+    create table storage.buckets (id text primary key, name text not null, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text);
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to anon, authenticated;
+    grant all on storage.objects to anon, authenticated;
     grant usage on schema auth, public to anon, authenticated, service_role;
     grant execute on function auth.uid() to anon, authenticated;
     -- Supabase abre las tablas nuevas a estos roles: las migraciones tienen que cerrarlas.
@@ -47,6 +53,13 @@ export async function llamar(db, usuarioId, nombre, args = {}) {
   });
 }
 
+/** Sube una foto como lo haría la web: decide la política de Storage. */
+export const guardarFoto = (db, usuarioId, nombre) => db.transaction(async (t) => {
+  await t.query("select set_config('request.jwt.sub', $1, true)", [usuarioId ?? '']);
+  await t.exec(`set local role ${usuarioId ? 'authenticated' : 'anon'}`);
+  await t.query("insert into storage.objects (bucket_id, name) values ('fotos', $1)", [nombre]);
+});
+
 /** Llama como lo haría una Edge Function con la clave de servicio. */
 export async function servicio(db, nombre, args = {}) {
   const claves = Object.keys(args);
@@ -55,12 +68,4 @@ export async function servicio(db, nombre, args = {}) {
     const { rows } = await t.query(`select public.${nombre}(${claves.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`, claves.map((k) => args[k]));
     return rows[0].r === '' ? null : rows[0].r;
   });
-}
-
-/** La carta y el equipo de las migraciones, para arrancar demo/simulado.js. */
-export async function semilla(db) {
-  const { config, usuarios, productos, grupos, opciones } = await llamar(db, EQUIPO[0].id, 'ver_admin');
-  const { categorias } = await llamar(db, EQUIPO[0].id, 'carta');
-  const { tasa, ultimos, ...facturacion } = await llamar(db, EQUIPO[0].id, 'ver_facturacion');
-  return { config, facturacion, usuarios, categorias: categorias.map((c) => ({ ...c, activo: true })), productos, grupos, opciones, ids: 1000 };
 }

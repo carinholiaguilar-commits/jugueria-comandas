@@ -1,21 +1,11 @@
-// Cobro de una comanda y ticket para la impresora de 80 mm.
-import { h, rpc, conJarra, soles, aCampo, aCentimos, METODOS, dialogo, destino, fechaHora, hacer, errorDeCampo } from './base.js';
+// Cobro de una comanda, completa o por partes, y su ticket en PDF.
+import { h, rpc, conJarra, soles, aCampo, aCentimos, METODOS, FACTURACION_LISTA, dialogo, destino, hacer, aviso, errorDeCampo } from './base.js';
 import { estado, refrescar, irA } from './estado.js';
+import { ticketPdf } from './papel.js';
 import { camposComprobante, montarComprobante, leerComprobante, facturar, imprimirComprobante, numeroDe } from './comprobantes.js';
 
-export function imprimir(c) {
-  const efectivo = c.pagos.find((p) => p.metodo === 'efectivo')?.monto ?? 0;
-  const t = document.getElementById('ticket');
-  t.className = 'hoja-ticket';
-  t.innerHTML = h`<h1>${estado.tablero.config.negocio}</h1>
-    <p>${destino(c)}<br>Comanda N.º ${c.numero}<br>${fechaHora(c.cobrado_en ?? c.creado)}<br>Atendió: ${c.usuario}</p>
-    <table>${c.items.filter((i) => i.estado !== 'anulado').map((i) => h`<tr><td>${i.cantidad}</td><td>${i.nombre}<small>${[i.categoria, i.jarra && 'Jarra', ...i.opciones.filter((o) => !o.habitual).map((o) => o.nombre)].filter(Boolean).join(', ')}</small></td><td>${aCampo(i.precio * i.cantidad)}</td></tr>`)}</table>
-    <p class="total"><span>TOTAL</span><span>${soles(c.total)}</span></p>
-    ${c.pagos.map((p) => h`<p class="linea"><span>${METODOS.find(([m]) => m === p.metodo)[1]}</span><span>${soles(p.monto)}</span></p>`)}
-    ${c.recibido > efectivo && h`<p class="linea"><span>Recibido</span><span>${soles(c.recibido)}</span></p><p class="linea"><span>Vuelto</span><span>${soles(c.recibido - efectivo)}</span></p>`}
-    <p>Documento interno. No es comprobante de pago.<br>Solicita tu boleta o factura.</p><p>¡Gracias!</p>`;
-  window.print();
-}
+/** Mientras no haya tickera, el ticket se descarga en PDF. */
+export const ticket = async (c) => { await ticketPdf(c); aviso(`${c.pagos.length ? 'Ticket' : 'Cuenta'} N.º ${c.numero}: descargado en PDF`); };
 
 const cajaCerrada = () => dialogo({ titulo: 'La caja está cerrada', cuerpo: h`<p>Abre la caja con el efectivo inicial para empezar a cobrar.</p>`, boton: 'Ir a Caja', alEnviar: () => irA('caja') });
 
@@ -25,7 +15,7 @@ export function abrirCobro(id, parte) {
   const c = estado.tablero.comandas.find((x) => x.id === id);
   if (!c) return;
   const total = parte?.total ?? c.total;
-  const conFactura = estado.tablero.factura;
+  const conFactura = FACTURACION_LISTA && estado.tablero.factura;
   const clave = crypto.randomUUID(); // si el wifi falla y se reintenta, no se cobra dos veces
   const montos = (f) => METODOS.map(([metodo]) => ({ metodo, monto: f[metodo].value.trim() ? aCentimos(f[metodo].value) : 0 }));
 
@@ -90,10 +80,10 @@ export function abrirCobro(id, parte) {
         titulo: 'Cobro registrado', clase: 'cobro',
         cuerpo: h`<p class="monto">${vuelto ? `Vuelto ${soles(vuelto)}` : soles(pagada.total)}</p>
           ${r && (r.ok ? h`<p>${cliente.tipo === 'factura' ? 'Factura' : 'Boleta'} <b>${numeroDe(r.comprobante)}</b> emitida.</p>` : h`<p class="alerta">${r.mensaje}</p>`)}
-          ${queda && h`<p class="alerta">En ${destino(c)} falta cobrar <b>${soles(queda.total)}</b>.</p><button type="button" class="ancho" data-otra>Cobrar a otra persona</button>`}<button type="button" class="ancho" data-imprimir>${r?.ok ? 'Imprimir comprobante' : 'Imprimir ticket'}</button>`,
+          ${queda && h`<p class="alerta">En ${destino(c)} falta cobrar <b>${soles(queda.total)}</b>.</p><button type="button" class="ancho" data-otra>Cobrar a otra persona</button>`}<button type="button" class="ancho" data-imprimir>${r?.ok ? 'Imprimir comprobante' : 'Descargar ticket (PDF)'}</button>`,
         boton: 'Listo', alEnviar: () => {},
         alMontar: (g, d) => {
-          g.querySelector('[data-imprimir]').onclick = (e) => (r?.ok ? hacer(e.target, () => imprimirComprobante(r.comprobante)) : imprimir(pagada));
+          g.querySelector('[data-imprimir]').onclick = (e) => hacer(e.target, () => (r?.ok ? imprimirComprobante(r.comprobante) : ticket(pagada)));
           if (queda) g.querySelector('[data-otra]').onclick = () => { d.close(); abrirPartes(c.id); };
         },
       });
@@ -155,13 +145,13 @@ export const cobrar = {
         <p class="linea total"><b>${c.partes.length ? 'Falta cobrar' : 'Total'}</b><b>${soles(c.total)}</b></p>
         <button class="principal ancho grande" data-a="cobrar" data-id="${c.id}">Cobrar todo</button>
         <button class="ancho" data-a="partes" data-id="${c.id}">Cobrar por separado</button>
-        <button class="suave chico" data-a="precuenta" data-id="${c.id}">Imprimir cuenta</button>
+        <button class="suave chico" data-a="precuenta" data-id="${c.id}">Descargar cuenta (PDF)</button>
       </article>`)}</div>` : h`<p class="vacio grande">No hay comandas por cobrar.</p>`}`;
   },
   acciones: {
     irCaja: () => irA('caja'),
     cobrar: ({ id }) => abrirCobro(Number(id)),
     partes: ({ id }) => abrirPartes(Number(id)),
-    precuenta: ({ id }, el) => hacer(el, async () => imprimir(estado.tablero.comandas.find((c) => c.id === Number(id)))),
+    precuenta: ({ id }, el) => hacer(el, () => ticket(estado.tablero.comandas.find((c) => c.id === Number(id)))),
   },
 };

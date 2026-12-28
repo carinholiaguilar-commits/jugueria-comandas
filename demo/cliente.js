@@ -16,6 +16,10 @@
       signOut: async () => { sessionStorage.removeItem('demo'); return {}; },
     },
     rpc: (nombre, args = {}) => pedir('rpc', { nombre, args }),
+    storage: { from: () => ({ upload: async (nombre, datos) => {
+      const r = await fetch(`/demo/subir/${nombre}?yo=${sessionStorage.demo}`, { method: 'POST', body: datos });
+      return { error: r.ok ? null : new Error(await r.text()) };
+    } }) },
     functions: { invoke: async (nombre, { body }) => pedir(nombre, body) },
     channel: () => {
       const canal = { on: (_, __, fn) => { canal.fn = fn; return canal; }, subscribe: (fn) => {

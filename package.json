@@ -6,7 +6,6 @@
   "type": "module",
   "scripts": {
     "demo": "node demo/servidor.js",
-    "html": "node demo/empaquetar.js",
     "test": "node --test"
   },
   "devDependencies": {

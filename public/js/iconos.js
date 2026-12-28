@@ -20,6 +20,9 @@ const TRAZOS = {
   eliminar: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
   nuevo: '<path d="M12 5v14M5 12h14"/>',
   restaurar: '<path d="M5 12a7.500 7.500 0 1 0 2.500-5.500L4 10M4 4.500V10h5.500"/>',
+  camara: '<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/>',
+  subir: '<path d="M12 15V4M7.500 8.500 12 4l4.500 4.500M4 15v5h16v-5"/>',
+  descargar: '<path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M4 15v5h16v-5"/>',
   clave: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2.500 2.500"/>',
 };
 export const icono = (n) => crudo(`<svg class="icono" viewBox="0 0 24 24" aria-hidden="true">${TRAZOS[n]}</svg>`);

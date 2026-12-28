@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buscarProductos } from '../public/js/buscar.js';
 
-// La carta de verdad, leída de la migración.
-const sql = readFileSync(new URL('../supabase/migrations/20261215000003_carta_frutoping.sql', import.meta.url), 'utf8');
+// La carta de verdad, leída de las migraciones.
+const sql = ['20261215000003_carta_frutoping', '20261228000005_fotos_y_platillos'].map((f) => readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url), 'utf8')).join('\n');
 const filas = [...sql.matchAll(/^ {2}\((\d+), '([^']+)', '([^']+)', '([^']*)', \d+, '#/gm)];
 const nombres = [...new Set(filas.map((f) => f[2]))];
-const carta = { categorias: nombres.map((nombre, id) => ({ id, nombre })), productos: filas.map(([, id, c, nombre, descripcion]) => ({ id: Number(id), categoria_id: nombres.indexOf(c), nombre, descripcion })) };
+const carta = { categorias: nombres.map((nombre, id) => ({ id, nombre })), productos: filas.filter((f, i) => filas.findIndex((x) => x[2] === f[2] && x[3] === f[3]) === i).map(([, , c, nombre, descripcion], id) => ({ id, categoria_id: nombres.indexOf(c), nombre, descripcion })) };
 const ver = (t) => { const r = buscarProductos(carta, t); const n = (p) => `${nombres[p.categoria_id]}: ${p.nombre}`; return { exactos: r.exactos.map(n), otros: r.otros.map(n) }; };
 
 test('cada producto aparece al buscar su nombre, su nombre con la sección y cada palabra que lleva', () => {
-  assert.equal(carta.productos.length, 73);
+  assert.equal(carta.productos.length, 77);
   for (const p of carta.productos) {
     const seccion = nombres[p.categoria_id];
     for (const t of [p.nombre, `${seccion} de ${p.nombre}`, `${p.nombre} ${seccion}`.toUpperCase()]) assert.ok(buscarProductos(carta, t).exactos.includes(p), t);
