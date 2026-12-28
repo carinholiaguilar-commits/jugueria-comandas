@@ -12,6 +12,7 @@ const TRAZOS = {
   productos: '<path d="M4 4h16v16H4zM4 9h16M8 13h8M8 16.5h5"/>',
   personas: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-4 2.5-6 6-6s6 2 6 6M16 5a3.5 3.5 0 0 1 0 6.5M17.500 14.500c2.300.8 3.500 2.700 3.500 5.500"/>',
   qr: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14v.01M14 19v.01"/>',
+  historial: '<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 2"/>',
   resumen: '<path d="M4 20V4M4 20h16M8 16v-4M12.500 16V7M17 16v-6"/>',
   comprobantes: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
   facturacion: '<path d="M5 3h9l5 5v13H5zM14 3v5h5M9 13h6M9 17h4"/>',

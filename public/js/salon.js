@@ -19,6 +19,20 @@ const textoOpciones = (ops) => ops.filter((o) => !o.habitual).map((o) => o.nombr
 const comandaDe = (id) => juntas().find((c) => c.id === id);
 const mozosDe = (c) => unicos(vivos(c).map((i) => i.usuario)).join(' y ') || c.usuario;
 
+/** El pedido más sus tapers: uno por cada plato para llevar de las secciones que lo usan. Los que se agregaron a mano ya cuentan. */
+function conTapers(items, todoLlevar = false) {
+  const lista = todoLlevar ? items.map((i) => ({ ...i, llevar: true })) : items;
+  const taper = estado.carta.productos.find((p) => p.id === estado.tablero.config.taper_id);
+  if (!taper?.disponible || !taper.precio) return lista;
+  const usa = new Set(estado.carta.productos.filter((p) => estado.carta.categorias.find((c) => c.id === p.categoria_id).taper).map((p) => p.id));
+  let faltan = cuenta(lista.filter((i) => i.llevar && usa.has(i.producto_id))) - cuenta(lista.filter((i) => i.producto_id === taper.id));
+  const extra = [];
+  for (; faltan > 0; faltan -= 50) extra.push({ producto_id: taper.id, nombre: taper.nombre, precio: taper.precio, cantidad: Math.min(50, faltan), opciones: [], nota: '', llevar: true, automatico: true }); // 50 = máximo por línea
+  return [...lista, ...extra];
+}
+const enBarra = (c) => !!c && !c.mesa;
+const todoParaLlevar = () => carrito.items.length > 0 && carrito.items.every((i) => i.llevar);
+
 /** Después de 5 minutos sin tocar nada se vuelve a la carta. Lo que ya estaba marcado no se pierde. */
 export function reposar(otraPersona = false) {
   if (otraPersona) carrito = nuevoCarrito();
@@ -81,7 +95,9 @@ export const pedir = {
     if (!categorias.some((c) => c.id === categoria)) categoria = 0;
     const mesa = fija && comandaDe(fija);
     const { items, dudoso } = carrito;
-    const enviarA = dudoso ? 'Enviar otra vez' : mesa ? `Enviar a ${destino(mesa)}` : 'Elegir mesa y enviar';
+    const completo = conTapers(items, enBarra(mesa));
+    const tapers = completo.filter((i) => i.automatico);
+    const enviarA = dudoso ? 'Enviar otra vez' : mesa ? `Enviar a ${destino(mesa)}` : todoParaLlevar() ? 'Enviar para llevar (barra)' : 'Elegir mesa o barra y enviar';
     return h`${mesa && h`<p class="franja"><span>Agregando a <b>${destino(mesa)}</b></span><button class="chico" data-a="soltar">Cambiar</button></p>`}
     <div class="pedido">
       <div>
@@ -90,8 +106,8 @@ export const pedir = {
       </div>
       <aside class="${hojaAbierta && 'abierta'}" aria-label="Pedido">
         <section class="papel"><div class="linea"><h2>Pedido${mesa && ` · ${destino(mesa)}`}</h2><button class="chico suave cerrar-hoja" data-a="hoja">Seguir eligiendo</button></div>
-          ${items.length ? h`<ul>${items.map(linea)}</ul>
-            <p class="linea total"><b>Total</b><b>${soles(total(items))}</b></p>
+          ${items.length ? h`${!mesa && h`<button class="ancho interruptor" data-a="todoLlevar" aria-pressed="${String(todoParaLlevar())}">Todo para llevar (barra)</button>`}<ul>${items.map(linea)}${tapers.map((i) => h`<li><div class="linea"><b>${i.cantidad} × ${i.nombre}</b><span>${soles(i.precio * i.cantidad)}</span></div><small>Se agrega solo: uno por cada plato para llevar</small></li>`)}</ul>
+            <p class="linea total"><b>Total</b><b>${soles(total(completo))}</b></p>
             ${dudoso && h`<p class="alerta">No sabemos si el pedido llegó. Envíalo otra vez: no se duplicará.</p>`}
             <button class="principal ancho grande" data-a="enviar">${enviarA}</button>
             ${!dudoso && h`<button class="suave chico" data-a="vaciar">Vaciar pedido</button>`}`
@@ -99,7 +115,7 @@ export const pedir = {
         </section>
       </aside>
     </div>
-    ${items.length > 0 && !hojaAbierta && h`<button class="flotante principal" data-a="hoja"><span>Ver pedido (${cuenta(items)})</span><b>${soles(total(items))}</b></button>`}`;
+    ${items.length > 0 && !hojaAbierta && h`<button class="flotante principal" data-a="hoja"><span>Ver pedido (${cuenta(items)})</span><b>${soles(total(completo))}</b></button>`}`;
   },
   acciones: {
     categoria: ({ id }) => { categoria = Number(id); busqueda = ''; document.activeElement?.blur(); pintar(); document.querySelector('.categorias [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); scrollTo(0, 0); },
@@ -115,6 +131,7 @@ export const pedir = {
       pintar();
     },
     llevar: ({ n }) => { if (editable()) { carrito.items[n].llevar = !carrito.items[n].llevar; pintar(); } },
+    todoLlevar: () => { if (editable()) { const llevar = !todoParaLlevar(); carrito.items.forEach((i) => { i.llevar = llevar; }); pintar(); } },
     vaciar: () => dialogo({ titulo: '¿Vaciar el pedido?', boton: 'Vaciar', peligro: true, cuerpo: h`<p>Se quitarán los ${cuenta(carrito.items)} productos marcados. Lo que ya se envió a cocina no cambia.</p>`, alEnviar: () => { carrito = nuevoCarrito(); hojaAbierta = false; pintar(); } }),
     enviar: (_, el) => {
       const mesa = fija && comandaDe(fija);
@@ -134,9 +151,10 @@ const editable = () => {
 async function enviar(d) {
   const actual = carrito;
   actual.destino = d;
+  const barra = d.comanda_id ? enBarra(comandaDe(d.comanda_id)) : !d.mesa;
   let c;
   try {
-    c = await rpc('enviar_pedido', { p: { clave: actual.envio, ...d, items: actual.items.map(({ producto_id, cantidad, opciones, nota, llevar }) => ({ producto_id, cantidad, opciones, nota, llevar })) } });
+    c = await rpc('enviar_pedido', { p: { clave: actual.envio, ...d, items: conTapers(actual.items, barra).map(({ producto_id, cantidad, opciones, nota, llevar }) => ({ producto_id, cantidad, opciones, nota, llevar })) } });
   } catch (e) {
     actual.dudoso = e.code !== 'P0001'; // si la base lo rechazó, no se guardó nada
     if (!actual.dudoso) refrescar().catch(() => {}); // quizá algo se agotó mientras tanto
@@ -158,20 +176,20 @@ function elegirDestino() {
   const opcion = (valor, titulo, detalle, marcada) => h`<label class="destino"><input type="radio" name="destino" value="${valor}" ${marcada && h`checked`}><span><b>${titulo}</b><small>${detalle}</small></span></label>`;
   const lista = (titulo, cs) => cs.length > 0 && h`<fieldset><legend>${titulo}</legend><div class="destinos">${cs.map((c) => opcion(c.id, c.mesa ?? (c.cliente || `N.º ${c.numero}`), `${mozosDe(c)} · ${soles(c.total)} · ${minutosDesde(c.creado)} min`))}</div></fieldset>`;
   dialogo({
-    titulo: '¿Para quién es el pedido?', boton: 'Enviar a cocina', clase: 'elegir-destino',
-    cuerpo: h`<div class="destinos">${opcion('nueva', 'Mesa nueva', 'Para comer aquí', !abiertas.length)}${opcion('llevar', 'Para llevar', 'Pedido nuevo')}</div>
+    titulo: '¿Mesa o barra?', boton: 'Enviar a cocina', clase: 'elegir-destino',
+    cuerpo: h`<div class="destinos">${opcion('nueva', 'Mesa nueva', 'Para comer aquí', !abiertas.length && !todoParaLlevar())}${opcion('llevar', 'Barra', 'Para llevar, sin mesa', todoParaLlevar())}</div>
       <label data-para="nueva">Número o nombre de la mesa <input name="mesa" maxlength="30" autocomplete="off" value="${libre}"></label>
       <label data-para="llevar">Nombre del cliente (opcional) <input name="cliente" maxlength="40" autocomplete="off"></label>
-      ${lista('Mesas abiertas', abiertas.filter((c) => c.mesa))}${lista('Para llevar, en curso', abiertas.filter((c) => !c.mesa))}`,
+      ${lista('Mesas abiertas', abiertas.filter((c) => c.mesa))}${lista('En la barra, para llevar', abiertas.filter((c) => !c.mesa))}`,
     alMontar: (f) => {
       const actualizar = () => {
         const v = f.destino.value;
         f.querySelectorAll('[data-para]').forEach((x) => { x.hidden = x.dataset.para !== v; });
         const c = comandaDe(Number(v));
-        const nombre = v === 'nueva' ? (/^\d+$/.test(f.mesa.value.trim()) ? `Mesa ${Number(f.mesa.value)}` : f.mesa.value.trim() || 'mesa nueva') : v === 'llevar' ? 'para llevar' : c && destino(c);
+        const nombre = v === 'nueva' ? (/^\d+$/.test(f.mesa.value.trim()) ? `Mesa ${Number(f.mesa.value)}` : f.mesa.value.trim() || 'mesa nueva') : v === 'llevar' ? 'barra, para llevar' : c && destino(c);
         const b = f.querySelector('footer button');
         b.disabled = !v;
-        b.textContent = v ? `Enviar: ${nombre} · ${soles(total(carrito.items))}` : 'Elige una mesa';
+        b.textContent = v ? `Enviar: ${nombre} · ${soles(total(conTapers(carrito.items, v === 'llevar' || enBarra(c))))}` : 'Elige una mesa o la barra';
       };
       f.oninput = actualizar;
       actualizar();
@@ -234,7 +252,7 @@ function tarjeta(c) {
   const numero = /^Mesa (\d+)$/.exec(c.mesa ?? '')?.[1];
   return h`<button class="mesa ${clase}" data-a="ver" data-id="${c.id}">
     <span class="cabeza"><span class="numero" aria-hidden="true">${numero ?? (c.mesa ? c.mesa[0].toUpperCase() : h`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 11V7a3 3 0 0 1 6 0v4" stroke-linecap="round"/></svg>`)}</span>
-      <span><strong>${c.mesa ?? (c.cliente || `N.º ${c.numero}`)}</strong><small>${mozosDe(c)}</small></span><em>${minutosDesde(c.creado)} min</em></span>
+      <span><strong>${c.mesa ?? (c.cliente || 'Barra')}</strong><small>${mozosDe(c)}</small></span><em>${minutosDesde(c.creado)} min</em></span>
     <span class="avance" role="img" aria-label="${servidos} de ${items.length} entregados">${items.map((i) => h`<i class="${i.estado}"></i>`)}</span>
     <span class="pie"><span class="sello">${texto}</span><b>${soles(c.total)}</b></span>
   </button>`;
@@ -271,16 +289,16 @@ function detalle(c) {
 
 export const mesas = {
   html() {
-    // Solo las que faltan cobrar: lo pagado queda en Ventas, y si aún no sale, en Cocina.
+    // Solo las que faltan cobrar: lo pagado queda en Historial y Ventas, y si aún no sale, en Cocina.
     const comandas = juntas().filter((c) => c.estado === 'abierta');
     const vista = comandas.find((c) => c.id === mesaVista);
     if (vista) return detalle(vista);
     const grupo = (titulo, cs, vacio) => h`<section><h2>${titulo} <span class="conteo">${cs.length}</span></h2>${cs.length ? h`<div class="rejilla-mesas">${cs.map(tarjeta)}</div>` : h`<p class="vacio">${vacio}</p>`}</section>`;
     const orden = { listo: 0, cuenta: 1, espera: 2, atendida: 3 };
     const ordenadas = [...comandas].sort((a, b) => orden[situacion(a)[0]] - orden[situacion(b)[0]] || a.id - b.id);
-    return h`<div class="titulo"><h1>Mesas</h1><button class="principal" data-a="nuevo">Nuevo pedido</button></div>
+    return h`<div class="titulo"><h1>Mesas</h1><span class="hechos">${['admin', 'caja'].includes(estado.yo.rol) && h`<button data-ir="historial">Ver historial</button>`}<button class="principal" data-a="nuevo">Nuevo pedido</button></span></div>
       ${grupo('Comiendo aquí', ordenadas.filter((c) => c.mesa), 'No hay mesas abiertas. Se crean al enviar un pedido desde la carta.')}
-      ${grupo('Para llevar', ordenadas.filter((c) => !c.mesa), 'No hay pedidos para llevar.')}`;
+      ${grupo('Barra, para llevar', ordenadas.filter((c) => !c.mesa), 'No hay pedidos para llevar.')}`;
   },
   alEntrar: () => { mesaVista = null; },
   acciones: {

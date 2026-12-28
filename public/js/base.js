@@ -50,7 +50,8 @@ export const nombreMetodo = (m) => METODOS.find(([x]) => x === m)?.[1] ?? 'Tarje
 // Boletas y facturas por SUNAT: todo está hecho y guardado, pero todavía no se usa. Con true vuelven a verse.
 export const FACTURACION_LISTA = false;
 export const ROLES = { admin: 'Administrador', caja: 'Caja', cocina: 'Cocina', mesero: 'Mozo' };
-export const destino = (c) => c.mesa ?? (c.cliente ? `Para llevar: ${c.cliente}` : 'Para llevar');
+// Lo que no es de una mesa se pide y se recoge en la barra.
+export const destino = (c) => c.mesa ?? (c.cliente ? `Barra, para llevar: ${c.cliente}` : 'Barra, para llevar');
 
 // Jarra, vaso o plato lleno con el color de la fruta: se reconoce el producto antes de leerlo.
 export function dibujo(colores, forma) {

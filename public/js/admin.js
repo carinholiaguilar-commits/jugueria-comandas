@@ -47,7 +47,7 @@ const PUERTAS = [
     ['mesas', 'Mesas', 'Ver qué pidió cada mesa'], ['cocina', 'Cocina', 'Marcar lo que va saliendo'],
     ['agotados', '¿Qué hay hoy?', 'Marcar lo agotado o lo que queda poco'], ['caja', 'Caja', 'Abrir, cerrar y anotar gastos']]],
   ['Tu negocio', 'negocio', [
-    ['resumen', 'Ventas', 'Cuánto se vendió y qué se pidió más'], ['productos', 'Productos y precios', 'Crear, editar o eliminar de la carta'],
+    ['resumen', 'Ventas', 'Cuánto se vendió y qué se pidió más'], ['historial', 'Historial', 'Mesas y pedidos para llevar que ya se fueron'], ['productos', 'Productos y precios', 'Crear, editar o eliminar de la carta'],
     ['comprobantes', 'Comprobantes', 'Boletas, facturas y notas de crédito'], ['personas', 'Personal de trabajo', 'Tu equipo: quién entra y qué hace'],
     ['qr', 'Carta QR', 'El cartel para las mesas'], ['facturacion', 'Facturación', 'Tu RUC, tus series y el proveedor'],
     ['ajustes', 'Ajustes', 'Nombre del negocio y tiempos de cocina']]],
@@ -59,7 +59,7 @@ export const inicio = {
 };
 
 // ---------- Productos, precios, secciones y opciones ----------
-const FOTOS = Array.from({ length: 77 }, (_, i) => `p${String(i + 1).padStart(2, '0')}`); // public/img/carta
+const FOTOS = Array.from({ length: 78 }, (_, i) => `p${String(i + 1).padStart(2, '0')}`); // public/img/carta
 const leerPrecio = (v, nombre) => (v?.trim() ? leerMonto(v, nombre) : 0);
 const campoPrecio = (nombre, valor, texto) => h`<label>${texto} <input name="${nombre}" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${valor ? aCampo(valor) : ''}"></label>`;
 const seccionesActivas = () => datos.categorias.filter((c) => c.activo);
@@ -118,10 +118,11 @@ function formSeccion(c, alCrear) {
       <fieldset><legend>Dibujo</legend>${elegir('icono', ICONOS, c?.icono || ICONOS[0], (v) => h`<span>${v}</span>`)}</fieldset>
       <fieldset><legend>Color</legend>${elegir('color', COLORES, c?.color ?? COLORES[0], (v) => h`<span style="background:${v}"></span>`)}</fieldset>
       ${interruptor('jarras', c?.jarras, 'Se vende por jarra')}
+      ${interruptor('taper', c?.taper, 'Para llevar, cada uno lleva taper (se cobra solo)')}
       <fieldset><legend>Qué puede elegir el cliente</legend>${datos.grupos.map((g) => interruptor(`g${g.id}`, c?.grupos.includes(g.id), g.nombre))}</fieldset>`,
     alEnviar: async (d) => {
       if (!d.nombre.trim()) throw errorDeCampo('Escribe el nombre de la sección.');
-      await rpc('guardar_categoria', { p: { id: c?.id, nombre: d.nombre, icono: d.icono, color: d.color, jarras: !!d.jarras, activo: c?.activo ?? true, grupos: datos.grupos.filter((g) => d[`g${g.id}`]).map((g) => g.id) } });
+      await rpc('guardar_categoria', { p: { id: c?.id, nombre: d.nombre, icono: d.icono, color: d.color, jarras: !!d.jarras, taper: !!d.taper, activo: c?.activo ?? true, grupos: datos.grupos.filter((g) => d[`g${g.id}`]).map((g) => g.id) } });
       await guardado(`${d.nombre.trim()}: guardado`);
       alCrear?.(datos.categorias.find((x) => x.nombre === d.nombre.trim()));
     },

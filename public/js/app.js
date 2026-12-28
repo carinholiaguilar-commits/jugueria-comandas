@@ -10,13 +10,14 @@ import { cobrar } from './cobro.js';
 import { comprobantes, facturacion } from './comprobantes.js';
 import { cartaQr } from './qr.js';
 import { resumen } from './ventas.js';
+import { historial } from './historial.js';
 import { inicio, productos, personas, ajustes } from './admin.js';
 import { icono } from './iconos.js';
 
 const proximamente = (titulo) => ({ acciones: {}, html: () => h`<section class="papel angosto proximamente">${icono('facturacion')}<h1>${titulo}</h1><p class="sello">Próximamente</p>
   <p>Aquí podrás emitir boletas y facturas electrónicas. Mientras tanto, cada venta tiene su ticket en PDF.</p></section>` });
 const VISTAS = {
-  inicio: ['Inicio', inicio], resumen: ['Ventas', resumen], pedir: ['Carta', pedir], mesas: ['Mesas', mesas], cocina: ['Cocina', cocina], agotados: ['Agotados', agotados],
+  inicio: ['Inicio', inicio], resumen: ['Ventas', resumen], pedir: ['Carta', pedir], mesas: ['Mesas', mesas], historial: ['Historial', historial], cocina: ['Cocina', cocina], agotados: ['Agotados', agotados],
   cobrar: ['Cobrar', cobrar], caja: ['Caja', caja], productos: ['Productos', productos], qr: ['Carta QR', cartaQr], personas: ['Personal', personas], ajustes: ['Ajustes', ajustes],
   comprobantes: ['Comprobantes', FACTURACION_LISTA ? comprobantes : proximamente('Comprobantes')], facturacion: ['Facturación', FACTURACION_LISTA ? facturacion : proximamente('Facturación')],
 };
@@ -208,7 +209,7 @@ app.addEventListener('click', (e) => {
 });
 
 // Los minutos de los tickets corren solos. Si Realtime se cayó, se consulta cada 20 segundos.
-const CON_FORMULARIO = ['ajustes', 'resumen', 'caja', 'qr', 'productos', 'comprobantes', 'facturacion'];
+const CON_FORMULARIO = ['ajustes', 'resumen', 'historial', 'caja', 'qr', 'productos', 'comprobantes', 'facturacion'];
 setInterval(() => { if (estado.yo && !CON_FORMULARIO.includes(actual)) pintar(); }, 15_000);
 setInterval(() => { if (estado.yo && !canal?.vivo) enSilencio(); }, 20_000);
 setInterval(enSilencio, 300_000); // a las 3 a. m. vuelve lo agotado sin que nadie toque nada

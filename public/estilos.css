@@ -477,3 +477,12 @@ label.boton:focus-within { outline: 3px solid var(--papaya); outline-offset: 2px
 .fechas label { min-width: 0; flex: 1 1 130px; }
 .fechas { flex-wrap: wrap; justify-content: flex-start; width: min(560px, 100%); }
 .hechos { display: flex; gap: 8px; }
+
+/* ---------- Historial ---------- */
+.visitas > li { padding: 0; }
+.visita { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; border: 0; background: none; box-shadow: none; text-align: left; }
+.visita strong, .visita small { display: block; }
+.visita small { font-weight: 400; }
+.visita > span:first-child { min-width: 0; }
+.cuanto-fue { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.detalle-historial { padding: 4px 12px 14px; border-radius: var(--r); background: #f4f2e8; }
