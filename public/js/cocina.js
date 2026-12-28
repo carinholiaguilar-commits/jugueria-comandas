@@ -1,5 +1,5 @@
 // Pantalla de cocina y lista de agotados.
-import { h, rpc, hacer, foto, destino, hora, dialogo, aviso, buscador, cuantoQueda, conJarra } from './base.js';
+import { h, rpc, hacer, foto, destino, hora, dialogo, aviso, errorDeCampo, buscador, cuantoQueda, conJarra } from './base.js';
 import { estado, refrescar, pintar, juntas, minutosDesde } from './estado.js';
 import { chips, porSeccion, enCuadros } from './salon.js';
 
@@ -19,7 +19,7 @@ function ticket(t, i) {
   const nivel = min >= demora ? 'nivel-rojo' : min >= pronto ? 'nivel-naranja' : 'nivel-verde';
   const de = (...e) => t.items.filter((i) => e.includes(i.estado)).map((i) => i.id).join();
   return h`<article class="ticket ${nivel}">
-    <header><span class="turno" aria-label="Turno ${i + 1}">${i + 1}</span><div>${i === 0 && h`<small class="primero">Atender primero</small>`}<strong>${destino(t.c)}</strong><span>Pidió ${hora(t.desde)} · N.º ${t.c.numero}${t.tanda > 1 && ' · agregado'} · ${t.items[0].usuario}</span></div>
+    <header><span class="turno" aria-label="Turno ${i + 1}">${i + 1}</span><div>${i === 0 && h`<small class="primero">Atender primero</small>`}<strong>${destino(t.c)}</strong><span>Pidió ${hora(t.desde)} · N.º ${t.c.numero}${t.tanda > 1 && ' · agregado'} · ${t.items[0].usuario}${t.c.estado === 'pagada' && ' · ya pagó'}</span></div>
       <b>${min} min${nivel === 'nivel-rojo' && h`<small>Demorado</small>`}</b></header>
     <ul>${t.items.filter((i) => i.estado !== 'entregado').map((i) => h`<li><button class="${i.estado}" data-a="item" data-id="${i.id}" data-estado="${i.estado}" ${i.estado === 'anulado' && h`disabled`}>
       <span class="cuanto">${i.cantidad}</span>
@@ -35,6 +35,25 @@ function ticket(t, i) {
   </article>`;
 }
 
+/** Para ponerse al día: saca de cocina lo que ya se sirvió y nadie marcó. No anula nada, la venta queda igual. */
+function yaEntregados() {
+  const pendientes = tickets().filter((t) => tiene(t, 'pendiente', 'preparando'));
+  dialogo({
+    titulo: '¿Cuáles ya se entregaron?', boton: 'Marcar entregados',
+    cuerpo: h`<p>Salen de la pantalla de Cocina. No se anulan: la venta queda igual.</p>${pendientes.map((t) => {
+      const items = t.items.filter((i) => !['entregado', 'anulado'].includes(i.estado));
+      return h`<label class="casilla"><input type="checkbox" name="listo" value="${items.map((i) => i.id).join()}"><span><b>${destino(t.c)}</b> · pidió ${hora(t.desde)}${t.c.estado === 'pagada' && ' · ya pagó'}<br>${items.map((i) => `${i.cantidad} ${conJarra(i)}`).join(', ')}</span></label>`;
+    })}`,
+    alEnviar: async (_, f) => {
+      const elegidos = [...f.querySelectorAll('input:checked')];
+      if (!elegidos.length) throw errorDeCampo('Marca los pedidos que ya se entregaron.');
+      await rpc('avanzar_items', { p_ids: elegidos.flatMap((x) => x.value.split(',').map(Number)), p_estado: 'entregado' });
+      await refrescar();
+      aviso(elegidos.length === 1 ? 'Un pedido entregado' : `${elegidos.length} pedidos entregados`);
+    },
+  });
+}
+
 const avanzar = (el, ids, p_estado) => hacer(el, async () => { await rpc('avanzar_items', { p_ids: ids, p_estado }); await refrescar(); });
 
 export const cocina = {
@@ -42,13 +61,14 @@ export const cocina = {
     const todos = tickets();
     const activos = todos.filter((t) => tiene(t, 'pendiente', 'preparando'));
     const listos = todos.filter((t) => tiene(t, 'listo') && !tiene(t, 'pendiente', 'preparando'));
-    return h`<div class="titulo"><h1>Por preparar</h1><p>${activos.length ? `${activos.length} ${activos.length === 1 ? 'pedido' : 'pedidos'}, en orden de llegada` : ''}</p></div>
+    return h`<div class="titulo"><h1>Por preparar</h1><p>${activos.length ? `${activos.length} ${activos.length === 1 ? 'pedido' : 'pedidos'}, en orden de llegada` : ''}</p>${activos.length > 0 && h`<button data-a="yaEntregados">Marcar los ya entregados</button>`}</div>
       ${activos.length ? h`<div class="tickets">${activos.map(ticket)}</div>` : h`<p class="vacio grande">Todo al día. Los pedidos nuevos aparecen aquí solos.</p>`}
-      ${listos.length > 0 && h`<div><h2>Salieron de cocina, falta entregar</h2><p>Llévalos en este orden.</p></div><div class="listos">${listos.map((t, i) => h`<div class="papel linea">
+      ${listos.length > 0 && h`<div><h2>Salieron de cocina, falta entregar</h2><p>Llévalos en este orden.</p></div><div class="listos">${listos.map((t, i) => { const ids = t.items.filter((x) => x.estado === 'listo').map((x) => x.id).join(); return h`<div class="papel linea">
         <span class="salio"><i>${i + 1}</i><span><b>${destino(t.c)}</b> · pidió ${hora(t.desde)} · ${t.items.filter((i) => i.estado === 'listo').map((i) => `${i.cantidad} ${conJarra(i)} (${i.categoria})`).join(', ')}<small>${t.items.filter((i) => i.estado === 'listo').slice(-1).map((i) => `Salió ${hora(i.listo_en)}, marcó ${i.listo_por}`)}</small></span></span>
-        <button class="chico suave" data-a="avanzar" data-ids="${t.items.filter((i) => i.estado === 'listo').map((i) => i.id).join()}" data-estado="preparando">Deshacer</button></div>`)}</div>`}`;
+        <span class="hechos"><button class="chico suave" data-a="avanzar" data-ids="${ids}" data-estado="preparando">Deshacer</button><button class="chico" data-a="avanzar" data-ids="${ids}" data-estado="entregado">Entregado</button></span></div>`; })}</div>`}`;
   },
   acciones: {
+    yaEntregados,
     item: ({ id, estado: e }, el) => avanzar(el, [Number(id)], e === 'listo' ? 'preparando' : 'listo'),
     avanzar: ({ ids, estado: e }, el) => avanzar(el, ids.split(',').map(Number), e),
   },

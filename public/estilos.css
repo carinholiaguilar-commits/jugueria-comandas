@@ -45,7 +45,7 @@ button:disabled { opacity: .55; cursor: default; transform: none; }
 label { display: grid; gap: 4px; font-weight: 600; }
 input, select { min-height: 48px; width: 100%; padding: 8px 12px; border: 1px solid #a9b5ac; border-radius: var(--r); background: #fff; font-weight: 400; }
 .casilla { display: flex; align-items: center; gap: 10px; }
-.casilla input { width: 24px; min-height: 24px; accent-color: var(--accion); }
+.casilla input { flex: none; width: 24px; min-height: 24px; accent-color: var(--accion); }
 input[type=color] { padding: 4px; min-width: 70px; }
 
 .linea { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -476,3 +476,4 @@ label.boton:focus-within { outline: 3px solid var(--papaya); outline-offset: 2px
 .partes-de i { display: block; height: 8px; margin-top: 6px; border-radius: 0 4px 4px 0; background: var(--verde); }
 .fechas label { min-width: 0; flex: 1 1 130px; }
 .fechas { flex-wrap: wrap; justify-content: flex-start; width: min(560px, 100%); }
+.hechos { display: flex; gap: 8px; }

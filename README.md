@@ -4,7 +4,7 @@ Web estática (sin framework) en **Cloudflare Pages** + base, login y tiempo rea
 
 | Quién | Qué hace |
 |---|---|
-| **Mozo** | Entra siempre a la carta, busca o elige, arma el pedido y lo envía a una mesa nueva, a una abierta o para llevar; entrega y pide la cuenta |
+| **Mozo** | Entra siempre a la carta, busca o elige, arma el pedido y lo envía a una mesa nueva, a una abierta o para llevar; entrega y pide la cuenta. También ve Cocina y puede marcar lo que sale |
 | **Cocina** | Recibe los pedidos al instante, ordenados por espera; marca lo que sale y lo agotado |
 | **Caja** | Abre y cierra caja, cobra todo o por separado (efectivo, Yape, Plin o mixto), calcula el vuelto, registra gastos, descarga el ticket en PDF |
 | **Administrador** | Todo lo anterior + ventas por día, semana, mes, año o de fecha a fecha, también marca en cocina, productos con foto, precios, personal de trabajo, anulaciones y QR |
@@ -56,7 +56,7 @@ public/               lo único que se publica
   index.html          sistema (js/app.js y una pantalla por archivo)
   marca.css, js/marca.js, img/, fuentes/   identidad de Frutoping
   _headers            cabeceras de seguridad de Cloudflare
-supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo
+supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo · 7 cocina entrega lo pagado · 8 mozos marcan en cocina
 supabase/functions/   equipo: cuentas y contraseñas · comprobante: envía a SUNAT por tu proveedor · consulta-documento: busca DNI y RUC
 ```
 
@@ -65,7 +65,7 @@ supabase/functions/   equipo: cuentas y contraseñas · comprobante: envía a SU
 - **Tiempo real:** cada operación mueve la tabla `pulso`; las pantallas la escuchan y vuelven a consultar. Si Realtime falla, consultan cada 20 segundos.
 - **Wifi inestable:** si un envío queda en duda se puede reintentar sin duplicar el pedido. Sin internet no se pueden tomar pedidos.
 
-- **Mesas:** no hay mesas fijas. Existen mientras tienen una comanda abierta y se liberan al cobrar. Cada envío guarda quién lo tomó, quién lo marcó listo y quién lo entregó.
+- **Mesas:** no hay mesas fijas. Existen mientras tienen una comanda abierta y desaparecen de Mesas al cobrar; si algo pagado aún no sale, sigue en Cocina. Cada envío guarda quién lo tomó, quién lo marcó listo y quién lo entregó.
 - **Agotados:** "hoy" vence solo a las 3 a. m. de Lima, sin tareas programadas; "indefinido" dura hasta que alguien lo reactive. Cada día se pide revisar la carta hasta que cocina, caja o el administrador lo confirme.
 - **Quedan pocos:** se marca cuántos quedan; cada pedido descuenta solo y al llegar a cero queda agotado. Vale por el día.
 - **Jarras:** los jugos se venden solo por jarra, de un tamaño, al precio del afiche. Los refrescos tienen precio único. Se cambia por sección en Productos → Secciones.

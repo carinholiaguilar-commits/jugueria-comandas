@@ -21,7 +21,7 @@ const VISTAS = {
   comprobantes: ['Comprobantes', FACTURACION_LISTA ? comprobantes : proximamente('Comprobantes')], facturacion: ['Facturación', FACTURACION_LISTA ? facturacion : proximamente('Facturación')],
 };
 const PESTANAS = {
-  mesero: ['pedir', 'mesas'], cocina: ['cocina', 'agotados'], caja: ['cobrar', 'pedir', 'mesas', 'caja', 'comprobantes', 'agotados'],
+  mesero: ['pedir', 'mesas', 'cocina'], cocina: ['cocina', 'agotados'], caja: ['cobrar', 'pedir', 'mesas', 'caja', 'comprobantes', 'agotados'],
   admin: ['inicio', 'pedir', 'mesas', 'cocina', 'cobrar'], // el resto se abre desde Inicio
 };
 
@@ -213,12 +213,12 @@ setInterval(() => { if (estado.yo && !CON_FORMULARIO.includes(actual)) pintar();
 setInterval(() => { if (estado.yo && !canal?.vivo) enSilencio(); }, 20_000);
 setInterval(enSilencio, 300_000); // a las 3 a. m. vuelve lo agotado sin que nadie toque nada
 
-// El celular del mozo vuelve solo a la carta después de 5 minutos sin uso.
+// El celular del mozo vuelve solo a la carta después de 5 minutos sin uso, salvo que esté mirando Cocina.
 const REPOSO = 5 * 60_000;
 let ultimoToque = Date.now();
 for (const ev of ['pointerdown', 'keydown', 'scroll']) addEventListener(ev, () => { ultimoToque = Date.now(); }, { capture: true, passive: true });
 function revisarReposo() {
-  if (estado.yo?.rol !== 'mesero' || Date.now() - ultimoToque < REPOSO) return;
+  if (estado.yo?.rol !== 'mesero' || actual === 'cocina' || Date.now() - ultimoToque < REPOSO) return;
   ultimoToque = Date.now();
   document.querySelectorAll('dialog').forEach((d) => d.close());
   reposar();

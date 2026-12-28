@@ -189,7 +189,7 @@ export const productos = {
 };
 
 // ---------- Personal de trabajo ----------
-const TAREAS = { mesero: 'Toma pedidos y los entrega', cocina: 'Prepara y marca lo que sale', caja: 'Cobra y cuida la caja', admin: 'Puede hacer todo' };
+const TAREAS = { mesero: 'Toma pedidos, los entrega y ayuda a marcar en cocina', cocina: 'Prepara y marca lo que sale', caja: 'Cobra y cuida la caja', admin: 'Puede hacer todo' };
 const elegirRol = (rol) => h`<fieldset><legend>¿Qué hace?</legend><div class="destinos">${Object.entries(ROLES).map(([r, n]) => h`<label class="destino"><input type="radio" name="rol" value="${r}" ${r === rol && h`checked`}><span><b>${n}</b><small>${TAREAS[r]}</small></span></label>`)}</div></fieldset>`;
 
 function formPersona(u) {

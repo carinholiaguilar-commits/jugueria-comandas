@@ -236,7 +236,7 @@ function tarjeta(c) {
     <span class="cabeza"><span class="numero" aria-hidden="true">${numero ?? (c.mesa ? c.mesa[0].toUpperCase() : h`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 8h14l1 13H4L5 8Z"/><path d="M9 11V7a3 3 0 0 1 6 0v4" stroke-linecap="round"/></svg>`)}</span>
       <span><strong>${c.mesa ?? (c.cliente || `N.º ${c.numero}`)}</strong><small>${mozosDe(c)}</small></span><em>${minutosDesde(c.creado)} min</em></span>
     <span class="avance" role="img" aria-label="${servidos} de ${items.length} entregados">${items.map((i) => h`<i class="${i.estado}"></i>`)}</span>
-    <span class="pie"><span class="sello">${texto}</span><b>${c.estado === 'abierta' ? soles(c.total) : 'Pagado'}</b></span>
+    <span class="pie"><span class="sello">${texto}</span><b>${soles(c.total)}</b></span>
   </button>`;
 }
 
@@ -247,7 +247,6 @@ function rastro(i) {
 const ESTADOS = { pendiente: 'En cola', preparando: 'Preparando', listo: 'Listo', entregado: 'Entregado', anulado: 'Anulado' };
 
 function detalle(c) {
-  const abierta = c.estado === 'abierta';
   const listos = c.items.filter((i) => i.estado === 'listo');
   const tandas = unicos(c.items.map((i) => i.tanda)).map((t) => c.items.filter((i) => i.tanda === t)).reverse();
   return h`<div class="titulo"><button data-a="volver">‹ Mesas</button><h1>${destino(c)}</h1><span class="sello ${situacion(c)[0]}">${situacion(c)[1]}</span></div>
@@ -258,23 +257,24 @@ function detalle(c) {
           <small>${[i.categoria, i.jarra && 'Jarra', c.mesa && i.llevar && 'Para llevar', i.pagado && 'Ya pagado', textoOpciones(i.opciones), i.nota].filter(Boolean).join(' · ')}</small>
           <div class="linea"><span class="estado ${i.estado}">${rastro(i) || ESTADOS[i.estado]}</span>
             <span>${i.estado === 'listo' && h`<button class="chico" data-a="entregar" data-ids="${i.id}">Entregado</button>`}
-            ${abierta && !i.pagado && i.estado !== 'anulado' && (i.estado === 'pendiente' || estado.yo.rol === 'admin') && h`<button class="chico suave" data-a="anular" data-id="${i.id}" data-nombre="${i.nombre}">Anular</button>`}</span></div></li>`)}</ul></li>`)}</ol>
+            ${!i.pagado && i.estado !== 'anulado' && (i.estado === 'pendiente' || estado.yo.rol === 'admin') && h`<button class="chico suave" data-a="anular" data-id="${i.id}" data-nombre="${i.nombre}">Anular</button>`}</span></div></li>`)}</ul></li>`)}</ol>
     </section>
     <aside class="fijo"><section class="papel"><small>Comanda N.º ${c.numero} · abierta ${hora(c.creado)}</small>
-      <p class="linea"><b>${abierta ? 'Total' : 'Pagado'}</b><span class="monto">${soles(c.total)}</span></p>
+      <p class="linea"><b>Total</b><span class="monto">${soles(c.total)}</span></p>
       ${c.partes.length > 0 && h`<p class="pagado">Ya pagaron aparte ${soles(total(c.partes.map((x) => ({ precio: x.total, cantidad: 1 }))))}</p>`}
       ${listos.length > 0 && h`<button class="principal ancho grande" data-a="entregar" data-ids="${listos.map((i) => i.id).join()}">${listos.length > 1 ? `Entregar los ${listos.length} listos` : 'Entregar lo listo'}</button>`}
-      ${abierta && h`<button class="ancho grande ${!listos.length && 'principal'}" data-a="agregar" data-id="${c.id}">Agregar productos</button>
+      <button class="ancho grande ${!listos.length && 'principal'}" data-a="agregar" data-id="${c.id}">Agregar productos</button>
         ${estado.yo.rol === 'mesero' ? h`<button class="ancho grande" data-a="cuenta" data-id="${c.id}" ${c.pide_cuenta && h`disabled`}>${c.pide_cuenta ? 'Cuenta pedida a caja' : 'Pedir la cuenta'}</button>`
-          : h`<button class="ancho grande" data-a="cobrar" data-id="${c.id}">Cobrar todo</button><button class="ancho grande" data-a="partes" data-id="${c.id}">Cobrar por separado</button>`}`}</section></aside>
+          : h`<button class="ancho grande" data-a="cobrar" data-id="${c.id}">Cobrar todo</button><button class="ancho grande" data-a="partes" data-id="${c.id}">Cobrar por separado</button>`}</section></aside>
   </div>`;
 }
 
 export const mesas = {
   html() {
-    const vista = mesaVista && comandaDe(mesaVista);
+    // Solo las que faltan cobrar: lo pagado queda en Ventas, y si aún no sale, en Cocina.
+    const comandas = juntas().filter((c) => c.estado === 'abierta');
+    const vista = comandas.find((c) => c.id === mesaVista);
     if (vista) return detalle(vista);
-    const comandas = juntas();
     const grupo = (titulo, cs, vacio) => h`<section><h2>${titulo} <span class="conteo">${cs.length}</span></h2>${cs.length ? h`<div class="rejilla-mesas">${cs.map(tarjeta)}</div>` : h`<p class="vacio">${vacio}</p>`}</section>`;
     const orden = { listo: 0, cuenta: 1, espera: 2, atendida: 3 };
     const ordenadas = [...comandas].sort((a, b) => orden[situacion(a)[0]] - orden[situacion(b)[0]] || a.id - b.id);
