@@ -53,6 +53,8 @@ Workers & Pages → Create → Pages → Connect to Git.
 - Build command: *(vacío)*
 - Build output directory: **`public`**
 
+**Mantener activa la base:** el plan gratuito de Supabase pausa los proyectos sin uso. El Worker de `cloudflare/mantener-activo.js` lee la carta cada 4 horas para evitarlo; los pasos están al inicio de ese archivo.
+
 ### 4. Boletas y facturas (cuando quieras)
 El sistema funciona sin esto. Los pasos y qué falta de cada proveedor están en [docs/facturacion.md](docs/facturacion.md).
 
