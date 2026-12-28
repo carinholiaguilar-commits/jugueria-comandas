@@ -7,7 +7,7 @@ import { LEMA } from './marca.js';
 export const TINTA = '#2f4238';
 export const VERDE = '#4a7460';
 export const NARANJA = '#a9522c';
-const SUAVE = '#63706a';
+export const SUAVE = '#63706a';
 const MENTA = '#d3e5d3';
 
 export function descargar(blob, nombre) {
@@ -17,8 +17,10 @@ export function descargar(blob, nombre) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // en el celular la descarga puede tardar en empezar
 }
-export async function imagen(src) {
+/** `deFuera`: las fotos que subió la dueña están en otro servidor, y sin este permiso no se podría guardar el dibujo. */
+export async function imagen(src, deFuera = false) {
   const img = new Image();
+  if (deFuera) img.crossOrigin = 'anonymous';
   img.src = src;
   await img.decode();
   return img;
@@ -27,11 +29,9 @@ export async function imagen(src) {
 export const letras = () => Promise.all(['400 40px Lobster', '500 40px Montserrat', '700 40px Montserrat'].map((f) => document.fonts.load(f)));
 export const lienzo = (ancho, alto) => Object.assign(document.createElement('canvas'), { width: ancho, height: alto });
 
-/** Un PDF de una página con una imagen JPG a todo el tamaño. */
-export function pdfDeJpg(jpg, ancho, alto, mm) {
+/** Un PDF con una imagen JPG a todo el tamaño en cada página: [{ jpg, ancho, alto }]. */
+export function pdfDeJpg(paginas, mm) {
   const w = +(mm * 72 / 25.4).toFixed(2);
-  const alt = +(w * alto / ancho).toFixed(2);
-  const dibujo = `q ${w} 0 0 ${alt} 0 0 cm /I Do Q`;
   const partes = [];
   const inicios = [];
   let largo = 0;
@@ -39,24 +39,30 @@ export function pdfDeJpg(jpg, ancho, alto, mm) {
   const objeto = (...cuerpo) => { inicios.push(largo); poner(`${inicios.length} 0 obj\n`); cuerpo.forEach(poner); poner('\nendobj\n'); };
   poner('%PDF-1.4\n');
   objeto('<< /Type /Catalog /Pages 2 0 R >>');
-  objeto('<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-  objeto(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${alt}] /Contents 4 0 R /Resources << /XObject << /I 5 0 R >> >> >>`);
-  objeto(`<< /Length ${dibujo.length} >>\nstream\n${dibujo}\nendstream`);
-  objeto(`<< /Type /XObject /Subtype /Image /Width ${ancho} /Height ${alto} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, '\nendstream');
+  objeto(`<< /Type /Pages /Kids [${paginas.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${paginas.length} >>`);
+  paginas.forEach(({ jpg, ancho, alto }, i) => {
+    const n = 3 + i * 3;
+    const alt = +(w * alto / ancho).toFixed(2);
+    const dibujo = `q ${w} 0 0 ${alt} 0 0 cm /I Do Q`;
+    objeto(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${alt}] /Contents ${n + 1} 0 R /Resources << /XObject << /I ${n + 2} 0 R >> >> >>`);
+    objeto(`<< /Length ${dibujo.length} >>\nstream\n${dibujo}\nendstream`);
+    objeto(`<< /Type /XObject /Subtype /Image /Width ${ancho} /Height ${alto} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, '\nendstream');
+  });
   const tabla = largo;
   poner(`xref\n0 ${inicios.length + 1}\n0000000000 65535 f \n${inicios.map((i) => `${String(i).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${inicios.length + 1} /Root 1 0 R >>\nstartxref\n${tabla}\n%%EOF\n`);
   return new Blob(partes, { type: 'application/pdf' });
 }
-export async function aPdf(c, mm) {
+export async function aJpg(c) {
   const jpg = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.93));
-  return pdfDeJpg(new Uint8Array(await jpg.arrayBuffer()), c.width, c.height, mm);
+  return new Uint8Array(await jpg.arrayBuffer());
 }
+export const aPdf = async (c, mm) => pdfDeJpg([{ jpg: await aJpg(c), ancho: c.width, alto: c.height }], mm);
 
 // ---------- Ticket ----------
 const ANCHO = 960; // 80 mm a 12 puntos por milímetro
 const BORDE = 60;
 
-function renglones(g, texto, ancho) {
+export function renglones(g, texto, ancho) {
   const salida = [''];
   for (const palabra of texto.split(/\s+/)) {
     const junto = `${salida.at(-1)} ${palabra}`.trim();

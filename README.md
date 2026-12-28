@@ -56,7 +56,7 @@ public/               lo único que se publica
   index.html          sistema (js/app.js y una pantalla por archivo)
   marca.css, js/marca.js, img/, fuentes/   identidad de Frutoping
   _headers            cabeceras de seguridad de Cloudflare
-supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo · 7 cocina entrega lo pagado · 8 mozos marcan en cocina · 9 historial · 10 taper · 11 entregado directo · 12 taper interno · 13 porciones y Maxifrutas · 14 anular mesas
+supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo · 7 cocina entrega lo pagado · 8 mozos marcan en cocina · 9 historial · 10 taper · 11 entregado directo · 12 taper interno · 13 porciones y Maxifrutas · 14 anular mesas · 15 cambiar a para llevar · 16 taper para todo
 supabase/functions/   equipo: cuentas y contraseñas · comprobante: envía a SUNAT por tu proveedor · consulta-documento: busca DNI y RUC
 ```
 
@@ -69,8 +69,9 @@ supabase/functions/   equipo: cuentas y contraseñas · comprobante: envía a SU
 - **Agotados:** "hoy" vence solo a las 3 a. m. de Lima, sin tareas programadas; "indefinido" dura hasta que alguien lo reactive. Cada día se pide revisar la carta hasta que cocina, caja o el administrador lo confirme.
 - **Quedan pocos:** se marca cuántos quedan; cada pedido descuenta solo y al llegar a cero queda agotado. Vale por el día.
 - **Jarras:** los jugos se venden solo por jarra, de un tamaño, al precio del afiche. Los refrescos tienen precio único. Se cambia por sección en Productos → Secciones.
-- **Taper:** cada desayuno para llevar suma uno, a su precio de la carta. Solo lo ve el personal, no sale en la carta virtual. Lo que no es de una mesa es de la barra.
+- **Taper:** cada producto para llevar suma uno, a su precio de la carta. Solo lo ve el personal, no sale en la carta virtual. Lo que no es de una mesa es de la barra.
 - **Anular una mesa:** solo el administrador, desde Mesas, Historial o Caja, aunque ya esté cobrada. Pide motivo, se resta de las ventas y de la caja, y queda registrada como anulada.
+- **Carta física:** en Carta QR, un PDF A4 con la carta del momento, listo para imprimir. La letra se ajusta sola para que entre en una hoja por los dos lados.
 - **Secciones internas:** Porciones y Envases las usa el personal y no salen en la carta virtual. Se marca en Productos → Secciones.
 - **Maxifrutas:** precio único, de 1 a 4 frutas. Las frutas se agregan o quitan en Productos → Opciones → Frutas.
 - **Cobro por separado:** lo que paga una persona pasa a una comanda propia, ya cobrada y enlazada a la mesa; el resto queda con su total nuevo. Reintentar no cobra dos veces.

@@ -19,7 +19,7 @@ const textoOpciones = (ops) => ops.filter((o) => !o.habitual).map((o) => o.nombr
 const comandaDe = (id) => juntas().find((c) => c.id === id);
 const mozosDe = (c) => unicos(vivos(c).map((i) => i.usuario)).join(' y ') || c.usuario;
 
-/** El pedido más sus tapers: uno por cada plato para llevar de las secciones que lo usan. Los que se agregaron a mano ya cuentan. */
+/** El pedido más sus tapers: uno por cada producto para llevar, a su precio de la carta. Los que se agregaron a mano ya cuentan. */
 function conTapers(items, todoLlevar = false) {
   const lista = todoLlevar ? items.map((i) => ({ ...i, llevar: true })) : items;
   const taper = estado.carta.productos.find((p) => p.id === estado.tablero.config.taper_id);
@@ -152,7 +152,7 @@ export const pedir = {
       </div>
       <aside class="${hojaAbierta && 'abierta'}" aria-label="Pedido">
         <section class="papel"><div class="linea"><h2>Pedido${mesa && ` · ${destino(mesa)}`}</h2><button class="chico suave cerrar-hoja" data-a="hoja">Seguir eligiendo</button></div>
-          ${items.length ? h`${!mesa && h`<button class="ancho interruptor" data-a="todoLlevar" aria-pressed="${String(todoParaLlevar())}">Todo para llevar (barra)</button>`}<ul>${items.map(linea)}${tapers.map((i) => h`<li><div class="linea"><b>${i.cantidad} × ${i.nombre}</b><span>${soles(i.precio * i.cantidad)}</span></div><small>Se agrega solo: uno por cada plato para llevar</small></li>`)}</ul>
+          ${items.length ? h`${!mesa && h`<button class="ancho interruptor" data-a="todoLlevar" aria-pressed="${String(todoParaLlevar())}">Todo para llevar (barra)</button>`}<ul>${items.map(linea)}${tapers.map((i) => h`<li><div class="linea"><b>${i.cantidad} × ${i.nombre}</b><span>${soles(i.precio * i.cantidad)}</span></div><small>Se agrega solo: uno por cada producto para llevar</small></li>`)}</ul>
             <p class="linea total"><b>Total</b><b>${soles(total(completo))}</b></p>
             ${dudoso && h`<p class="alerta">No sabemos si el pedido llegó. Envíalo otra vez: no se duplicará.</p>`}
             <button class="principal ancho grande" data-a="enviar">${enviarA}</button>
@@ -321,6 +321,30 @@ function rastro(i) {
   if (i.estado === 'anulado') return `Anulado por ${i.anulado_por}: ${i.motivo}`;
   return i.entregado_en && `Entregado ${hora(i.entregado_en)}, marcó ${i.entregado_por}`;
 }
+const taperDe = () => estado.carta.productos.find((p) => p.id === estado.tablero.config.taper_id);
+const puedeCambiar = (c, i) => c.mesa && !i.pagado && i.estado !== 'anulado' && i.nombre !== taperDe()?.nombre;
+
+/** Un producto ya enviado pasa a "para llevar" o vuelve a la mesa. La base ajusta los tapers. */
+function cambiarLlevar(i) {
+  const llevar = !i.llevar;
+  const taper = estado.carta.categorias.find((c) => c.nombre === i.categoria)?.taper && taperDe();
+  const texto = (n) => `${llevar ? 'Pasar a llevar' : 'Comer aquí'}: ${n} de ${i.cantidad}`;
+  dialogo({
+    titulo: `${i.nombre}: ${llevar ? 'para llevar' : 'comer aquí'}`, boton: llevar ? 'Pasar a llevar' : 'Comer aquí',
+    cuerpo: h`${i.cantidad > 1 && h`<p>¿Cuántos?</p><div class="cantidad grande"><button type="button" data-d="-1" aria-label="Uno menos">−</button><input name="cantidad" value="${i.cantidad}" readonly aria-label="Cantidad"><button type="button" data-d="1" aria-label="Uno más">+</button></div>`}
+      <p>${!llevar ? (taper ? 'Se quita su taper de la cuenta.' : 'No cambia la cuenta.') : taper?.precio ? `Se agrega un taper por cada uno, a ${soles(taper.precio)}.` : 'No cambia la cuenta.'}</p>`,
+    alMontar: (f) => f.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => {
+      f.cantidad.value = Math.min(i.cantidad, Math.max(1, Number(f.cantidad.value) + Number(b.dataset.d)));
+      f.querySelector('footer button').textContent = texto(f.cantidad.value);
+    }; }),
+    alEnviar: async ({ cantidad }) => {
+      const n = await rpc('cambiar_llevar', { p_id: i.id, p_llevar: llevar, p_cantidad: Number(cantidad ?? 1), p_de: i.cantidad });
+      await refrescar();
+      const tapers = n && ` ${n > 0 ? (n > 1 ? 'Se agregaron' : 'Se agregó') : n < -1 ? 'Se quitaron' : 'Se quitó'} ${Math.abs(n)} ${Math.abs(n) === 1 ? 'taper' : 'tapers'}.`;
+      aviso(`${i.nombre}: ${llevar ? 'para llevar' : 'comer aquí'}.${tapers || ''}`);
+    },
+  });
+}
 const ESTADOS = { pendiente: 'En cola', preparando: 'Preparando' };
 
 function detalle(c) {
@@ -332,7 +356,7 @@ function detalle(c) {
         <ul class="papel">${items.map((i) => h`<li class="${i.estado}"><div class="linea"><b>${i.cantidad} × ${i.nombre}</b><span>${soles(i.precio * i.cantidad)}</span></div>
           <small>${[i.categoria, i.jarra && 'Jarra', c.mesa && i.llevar && 'Para llevar', i.pagado && 'Ya pagado', textoOpciones(i.opciones), i.nota].filter(Boolean).join(' · ')}</small>
           <div class="linea"><span class="estado ${i.estado}">${rastro(i) || ESTADOS[i.estado]}</span>
-            <span>${!i.pagado && i.estado !== 'anulado' && (i.estado === 'pendiente' || estado.yo.rol === 'admin') && h`<button class="chico suave" data-a="anular" data-id="${i.id}" data-nombre="${i.nombre}">Anular</button>`}</span></div></li>`)}</ul></li>`)}</ol>
+            <span>${puedeCambiar(c, i) && h`<button class="chico suave" data-a="cambiarLlevar" data-id="${i.id}">${i.llevar ? 'Comer aquí' : 'Para llevar'}</button>`}${!i.pagado && i.estado !== 'anulado' && (i.estado === 'pendiente' || estado.yo.rol === 'admin') && h`<button class="chico suave" data-a="anular" data-id="${i.id}" data-nombre="${i.nombre}">Anular</button>`}</span></div></li>`)}</ul></li>`)}</ol>
     </section>
     <aside class="fijo"><section class="papel"><small>Comanda N.º ${c.numero} · abierta ${hora(c.creado)}</small>
       <p class="linea"><b>Total</b><span class="monto">${soles(c.total)}</span></p>
@@ -366,6 +390,7 @@ export const mesas = {
     cuenta: ({ id }, el) => hacer(el, async () => { await rpc('pedir_cuenta', { p_id: Number(id) }); await refrescar(); }),
     cobrar: ({ id }) => abrirCobro(Number(id)),
     partes: ({ id }) => abrirPartes(Number(id)),
+    cambiarLlevar: ({ id }) => cambiarLlevar(comandaDe(mesaVista).items.find((i) => i.id === Number(id))),
     anularMesa: ({ id }, el) => hacer(el, () => anularMesa(id)),
     anular: ({ id, nombre }) => pedirMotivo(`Anular ${nombre}`, async (p_motivo) => { await rpc('anular_item', { p_id: Number(id), p_motivo }); await refrescar(); }),
   },

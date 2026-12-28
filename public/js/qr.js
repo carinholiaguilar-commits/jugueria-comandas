@@ -1,10 +1,11 @@
-// QR de la carta virtual: cartel para imprimir y archivos para descargar.
+// Carta QR: el cartel con el QR de la carta virtual y la carta física para imprimir.
 import qrcode from '../vendor/qrcode.js';
-import { h, hacer, errorDeCampo } from './base.js';
+import { h, rpc, hacer, hoyLima, errorDeCampo } from './base.js';
 import { icono } from './iconos.js';
 import { refrescar } from './estado.js';
 import { LEMA } from './marca.js';
-import { TINTA, VERDE, NARANJA, imagen, letras, lienzo, descargar, aPdf } from './papel.js';
+import { TINTA, VERDE, NARANJA, imagen, letras, lienzo, descargar, aPdf, pdfDeJpg } from './papel.js';
+import { paginasDeCarta } from './carta-fisica.js';
 
 const CLAVE = 'frutoping-url-carta';
 const guardada = () => { try { return localStorage.getItem(CLAVE); } catch { return null; } };
@@ -87,11 +88,23 @@ let cartel = null; // { url, c, src }: se dibuja una vez por dirección
 // Cloudflare da además una dirección con código (abc123.proyecto.pages.dev) por cada versión: esa no sirve para imprimir.
 const dePrueba = () => /localhost|127\.0\.0\.1|\.invalid|\/\/[^/.]+\.[^/.]+\.pages\.dev/.test(url);
 
+// La misma carta que ven los clientes: sin Porciones ni Envases. Solo se vuelve a dibujar si algo cambió.
+let fisica = null; // { clave, paginas }
+async function cargarFisica() {
+  const carta = await rpc('carta_publica');
+  // Lo agotado de hoy sí se imprime: mañana vuelve a haber.
+  const clave = JSON.stringify([url, carta.categorias.map((c) => [c.nombre, c.color, c.jarras, c.productos.map((p) => [p.nombre, p.descripcion, p.precio, p.foto])])]);
+  if (fisica?.clave === clave) return;
+  fisica = { clave, paginas: await paginasDeCarta(carta, !dePrueba() && dibujarQr) };
+}
+
 export const cartaQr = {
   cargar: async () => {
-    if (cartel?.url === url) return;
-    const c = await dibujarCartel();
-    cartel = { url, c, src: c.toDataURL('image/jpeg', 0.92) };
+    if (cartel?.url !== url) {
+      const c = await dibujarCartel();
+      cartel = { url, c, src: c.toDataURL('image/jpeg', 0.92) };
+    }
+    await cargarFisica();
   },
   html: () => h`<h1>Carta QR</h1><div class="qr-vista"><section class="papel">
       <p>El cliente escanea y ve la carta en su celular. Si cambias un precio o marcas algo como agotado, la carta se actualiza sola: no hace falta imprimir otro QR.</p>
@@ -102,7 +115,12 @@ export const cartaQr = {
       <button data-a="imprimir">Imprimir cartel</button>
       <div class="linea"><button data-a="png">Solo el QR (PNG)</button><button data-a="svg">Para imprenta (SVG)</button></div>
       <a href="${url}" target="_blank" rel="noopener">Ver la carta como la ve el cliente</a>
-    </section><img class="cartel" src="${cartel.src}" width="1480" height="2100" alt="Cartel con el QR de la carta"></div>`,
+    </section><img class="cartel" src="${cartel.src}" width="1480" height="2100" alt="Cartel con el QR de la carta"></div>
+    <section class="carta-fisica"><div class="papel"><h2>Carta física</h2>
+      <p>Tu carta en papel, con los productos y precios que tienes ahora en el sistema. Cuando cambies algo, vuelve aquí y descárgala de nuevo.</p>
+      <button class="principal" data-a="fisica">${icono('descargar')}Descargar carta (PDF)</button>
+      <p><small>${fisica.paginas.length > 1 ? `Son ${fisica.paginas.length} páginas tamaño A4. Imprime a color, por los dos lados de la hoja.` : 'Es una página tamaño A4. Imprime a color.'}</small></p></div>
+      <div class="paginas">${fisica.paginas.map((p, i) => h`<img src="${p.src}" width="1000" height="1414" alt="Página ${i + 1} de la carta física">`)}</div></section>`,
   acciones: {
     actualizar: (_, el) => hacer(el, async () => {
       const v = document.getElementById('url-carta').value.trim();
@@ -113,6 +131,7 @@ export const cartaQr = {
     }),
     imprimir: () => { const t = document.getElementById('ticket'); t.className = 'hoja-cartel'; t.innerHTML = h`<img src="${cartel.src}" alt="">`; t.firstChild.decode().then(() => window.print()); },
     pdf: (_, el) => hacer(el, async () => descargar(await aPdf(cartel.c, 148), 'cartel-carta-frutoping.pdf')),
+    fisica: () => descargar(pdfDeJpg(fisica.paginas, 210), `carta-frutoping-${hoyLima()}.pdf`),
     png: (_, el) => hacer(el, async () => { const c = await qrSolo(); descargar(await new Promise((ok) => c.toBlob(ok, 'image/png')), 'qr-carta-frutoping.png'); }),
     svg: () => descargar(new Blob([svg()], { type: 'image/svg+xml' }), 'qr-carta-frutoping.svg'),
   },
