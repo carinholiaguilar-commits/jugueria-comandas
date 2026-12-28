@@ -3,7 +3,7 @@ import { h, crudo, FACTURACION_LISTA, sb, hacer, rpc, configurado, amigable, avi
 import { DOMINIO } from './config.js';
 import { estado, conectar } from './estado.js';
 import { LOGO } from './marca.js';
-import { pedir, mesas, reposar } from './salon.js';
+import { pedir, mesas, reposar, recordar, recuperar } from './salon.js';
 import caja from './caja.js';
 import { cocina, agotados } from './cocina.js';
 import { cobrar } from './cobro.js';
@@ -62,6 +62,7 @@ function pagina() {
 
 function pintar() {
   if (!estado.yo || !estado.tablero || !actual) return;
+  recordar();
   document.title = `${VISTAS[actual][0]} · ${estado.tablero.config.negocio}`;
   poner(pagina());
 }
@@ -184,6 +185,7 @@ export async function entrar() {
   reposar(true);
   ultimoToque = Date.now();
   await refrescar();
+  recuperar();
   await irA(PESTANAS[yo.rol][0]);
   escuchar();
 }

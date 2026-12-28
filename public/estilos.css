@@ -13,6 +13,7 @@
   line-height: 1.45;
   background: var(--fondo);
   -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none; /* jalar hacia abajo no recarga la página a mitad de un pedido */
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -233,6 +234,8 @@ legend { font-weight: 600; padding: 0 0 6px; }
 .opciones input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .opciones span { display: flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid #a9b5ac; border-radius: var(--r); font-weight: 500; }
 .opciones input:checked + span { background: var(--menta); border-color: var(--verde); box-shadow: inset 0 0 0 1px var(--verde); }
+.opciones input:disabled + span { opacity: .45; }
+legend small { display: inline; margin-left: 6px; font-weight: 500; }
 .opciones input:focus-visible + span { outline: 3px solid var(--papaya); outline-offset: 2px; }
 .metodos { display: grid; gap: 8px; }
 .metodos div { display: grid; grid-template-columns: 1fr 130px; gap: 8px; }

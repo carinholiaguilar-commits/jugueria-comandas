@@ -59,7 +59,7 @@ export const inicio = {
 };
 
 // ---------- Productos, precios, secciones y opciones ----------
-const FOTOS = Array.from({ length: 78 }, (_, i) => `p${String(i + 1).padStart(2, '0')}`); // public/img/carta
+const FOTOS = Array.from({ length: 83 }, (_, i) => `p${String(i + 1).padStart(2, '0')}`); // public/img/carta
 const leerPrecio = (v, nombre) => (v?.trim() ? leerMonto(v, nombre) : 0);
 const campoPrecio = (nombre, valor, texto) => h`<label>${texto} <input name="${nombre}" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${valor ? aCampo(valor) : ''}"></label>`;
 const seccionesActivas = () => datos.categorias.filter((c) => c.activo);
@@ -111,6 +111,7 @@ function formProducto(p) {
 const COLORES = ['#cfe3c8', '#cbdfee', '#f9dbc3', '#dde7bd', '#f3cfcb', '#ddd2ed', '#f6e6ac', '#e5d5c5'];
 const ICONOS = ['🍹', '🥤', '☕', '🍳', '🥪', '🍔', '🧋', '🍲', '🍰', '🍦', '🍓', '🍍', '🥗', '🍟', '🍕', '⭐'];
 function formSeccion(c, alCrear) {
+  const deSeccion = datos.grupos.filter((g) => !datos.productos.some((p) => p.grupo_id === g.id)); // las frutas son solo de Maxifrutas
   const elegir = (nombre, valores, actual, dibujar) => h`<div class="paleta">${[...new Set([actual, ...valores])].filter(Boolean).map((v) => h`<label><input type="radio" name="${nombre}" value="${v}" ${v === actual && h`checked`}>${dibujar(v)}</label>`)}</div>`;
   dialogo({
     titulo: c ? `Editar ${c.nombre}` : 'Nueva sección',
@@ -118,10 +119,11 @@ function formSeccion(c, alCrear) {
       <fieldset><legend>Dibujo</legend>${elegir('icono', ICONOS, c?.icono || ICONOS[0], (v) => h`<span>${v}</span>`)}</fieldset>
       <fieldset><legend>Color</legend>${elegir('color', COLORES, c?.color ?? COLORES[0], (v) => h`<span style="background:${v}"></span>`)}</fieldset>
       ${interruptor('jarras', c?.jarras, 'Se vende por jarra')}
-      <fieldset><legend>Qué puede elegir el cliente</legend>${datos.grupos.map((g) => interruptor(`g${g.id}`, c?.grupos.includes(g.id), g.nombre))}</fieldset>`,
+      ${interruptor('interna', c?.interna, 'Solo para el personal: no sale en la carta de los clientes')}
+      <fieldset><legend>Qué puede elegir el cliente</legend>${deSeccion.map((g) => interruptor(`g${g.id}`, c?.grupos.includes(g.id), g.nombre))}</fieldset>`,
     alEnviar: async (d) => {
       if (!d.nombre.trim()) throw errorDeCampo('Escribe el nombre de la sección.');
-      await rpc('guardar_categoria', { p: { id: c?.id, nombre: d.nombre, icono: d.icono, color: d.color, jarras: !!d.jarras, activo: c?.activo ?? true, grupos: datos.grupos.filter((g) => d[`g${g.id}`]).map((g) => g.id) } });
+      await rpc('guardar_categoria', { p: { id: c?.id, nombre: d.nombre, icono: d.icono, color: d.color, jarras: !!d.jarras, interna: !!d.interna, activo: c?.activo ?? true, grupos: deSeccion.filter((g) => d[`g${g.id}`]).map((g) => g.id) } });
       await guardado(`${d.nombre.trim()}: guardado`);
       alCrear?.(datos.categorias.find((x) => x.nombre === d.nombre.trim()));
     },
@@ -155,9 +157,9 @@ const CUERPOS = {
     ${seccionesActivas().map((c) => h`<form class="papel hoja-precios" data-seccion="${c.id}"><div class="renglon-precio cabeza-precio"><h2>${c.nombre}</h2><span>${c.jarras ? 'Jarra' : 'Precio'}</span></div>
       ${datos.productos.filter((p) => p.activo && p.categoria_id === c.id).map((p) => h`<div class="renglon-precio" data-id="${p.id}"><b>${p.nombre}</b><input inputmode="decimal" autocomplete="off" placeholder="—" aria-label="${p.nombre}, precio" value="${p.precio ? aCampo(p.precio) : ''}"></div>`)}
       <button type="button" class="principal" data-a="precios" data-id="${c.id}">Guardar precios de ${c.nombre}</button></form>`)}`,
-  secciones: () => h`<ul class="papel">${seccionesActivas().map((c) => h`<li class="fila-admin"><span class="redondo" style="background:${c.color}">${c.icono}</span><span><b>${c.nombre}</b><small>${datos.productos.filter((p) => p.activo && p.categoria_id === c.id).length} productos${c.jarras && ' · por jarra'}</small></span>${acciones('seccion', c)}</li>`)}</ul>
+  secciones: () => h`<ul class="papel">${seccionesActivas().map((c) => h`<li class="fila-admin"><span class="redondo" style="background:${c.color}">${c.icono}</span><span><b>${c.nombre}</b><small>${datos.productos.filter((p) => p.activo && p.categoria_id === c.id).length} productos${c.jarras && ' · por jarra'}${c.interna && ' · solo personal'}</small></span>${acciones('seccion', c)}</li>`)}</ul>
     ${eliminados('seccion', datos.categorias.filter((c) => !c.activo))}`,
-  opciones: () => h`${datos.grupos.map((g) => h`<section class="papel"><div class="linea"><h2>${g.nombre}</h2><button class="chico" data-a="nuevaOpcion" data-id="${g.id}">${icono('nuevo')}Nueva</button></div><small>${g.tipo === 'una' ? 'El cliente elige una. La primera viene marcada.' : 'El cliente puede elegir varias.'}</small>
+  opciones: () => h`${datos.grupos.map((g) => h`<section class="papel"><div class="linea"><h2>${g.nombre}</h2><button class="chico" data-a="nuevaOpcion" data-id="${g.id}">${icono('nuevo')}Nueva</button></div><small>${g.maximo ? `Solo para ${datos.productos.filter((p) => p.grupo_id === g.id).map((p) => p.nombre).join(', ')}: elige de ${g.minimo} a ${g.maximo}.` : g.tipo === 'una' ? 'El cliente elige una. La primera viene marcada.' : 'El cliente puede elegir varias.'}</small>
       <ul>${datos.opciones.filter((o) => o.activo && o.grupo_id === g.id).map((o) => h`<li class="fila-admin"><span><b>${o.nombre}</b>${o.precio > 0 && h`<small>Cuesta ${soles(o.precio)} más</small>`}</span>${acciones('opcion', o)}</li>`)}</ul></section>`)}
     ${eliminados('opcion', datos.opciones.filter((o) => !o.activo))}`,
 };

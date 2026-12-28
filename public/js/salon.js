@@ -33,10 +33,56 @@ function conTapers(items, todoLlevar = false) {
 const enBarra = (c) => !!c && !c.mesa;
 const todoParaLlevar = () => carrito.items.length > 0 && carrito.items.every((i) => i.llevar);
 
-/** Después de 5 minutos sin tocar nada se vuelve a la carta. Lo que ya estaba marcado no se pierde. */
+// ---------- El pedido a medio marcar se guarda en el aparato: recargar o cerrar la página no lo borra ----------
+const DURA = 12 * 60 * 60_000; // lo que quedó de otro turno ya no sirve
+const lugar = () => `frutoping-pedido-${estado.yo.id}`; // cada persona tiene el suyo, aunque compartan el celular
+let guardado = null;
+
+/** Se llama en cada repintado; solo escribe si algo cambió. */
+export function recordar() {
+  const { enviando, ...c } = carrito;
+  // Si la página se cierra a mitad del envío no se sabe si llegó: al volver se reenvía con la misma clave y no se duplica.
+  const texto = c.items.length ? JSON.stringify({ carrito: { ...c, dudoso: c.dudoso || !!enviando }, fija }) : '';
+  if (texto === guardado) return;
+  guardado = texto;
+  try {
+    if (texto) localStorage.setItem(lugar(), JSON.stringify({ hora: Date.now(), texto }));
+    else localStorage.removeItem(lugar());
+  } catch { /* navegación privada o sin espacio: sigue en memoria */ }
+}
+
+/** Al entrar, con la carta ya cargada: devuelve lo que esta persona estaba marcando. */
+export function recuperar() {
+  guardado = null;
+  let previo;
+  try {
+    const { hora: cuando, texto } = JSON.parse(localStorage.getItem(lugar()));
+    if (Date.now() - cuando < DURA) previo = JSON.parse(texto);
+  } catch { /* no había nada guardado */ }
+  if (!previo?.carrito?.items?.length) return;
+  carrito = previo.carrito;
+  fija = previo.fija;
+  if (carrito.dudoso) return aviso('Tu último pedido quedó a medio enviar. Toca "Enviar otra vez": no se duplicará.', 'mal');
+  carrito.envio = crypto.randomUUID(); // nunca se envió: clave nueva, por si hay otra pestaña con lo mismo
+  // La carta pudo cambiar mientras tanto: se actualizan precios y sale lo que ya no se vende.
+  const { productos, opciones } = estado.carta;
+  const quitados = [];
+  carrito.items = carrito.items.filter((i) => {
+    const p = productos.find((x) => x.id === i.producto_id);
+    const ops = i.opciones.map((id) => opciones.find((o) => o.id === id));
+    if (!p || ops.includes(undefined)) { quitados.push(i.nombre); return false; }
+    i.precio = p.precio + ops.reduce((s, o) => s + o.precio, 0);
+    return true;
+  });
+  if (quitados.length) aviso(`Ya no está en la carta y se quitó del pedido: ${quitados.join(', ')}`, 'mal');
+  if (carrito.items.length) aviso('Tu pedido sigue aquí, puedes continuar');
+  else fija = null;
+}
+
+/** Después de 5 minutos sin tocar nada se vuelve a la carta. Lo que ya estaba marcado no se pierde, ni su mesa. */
 export function reposar(otraPersona = false) {
   if (otraPersona) carrito = nuevoCarrito();
-  fija = null;
+  if (!carrito.items.length) fija = null;
   hojaAbierta = false;
   mesaVista = null;
   categoria = 0;
@@ -151,11 +197,14 @@ const editable = () => {
 async function enviar(d) {
   const actual = carrito;
   actual.destino = d;
+  actual.enviando = true;
+  recordar();
   const barra = d.comanda_id ? enBarra(comandaDe(d.comanda_id)) : !d.mesa;
   let c;
   try {
     c = await rpc('enviar_pedido', { p: { clave: actual.envio, ...d, items: conTapers(actual.items, barra).map(({ producto_id, cantidad, opciones, nota, llevar }) => ({ producto_id, cantidad, opciones, nota, llevar })) } });
   } catch (e) {
+    actual.enviando = false;
     actual.dudoso = e.code !== 'P0001'; // si la base lo rechazó, no se guardó nada
     if (!actual.dudoso) refrescar().catch(() => {}); // quizá algo se agotó mientras tanto
     pintar();
@@ -164,6 +213,7 @@ async function enviar(d) {
   carrito = nuevoCarrito();
   fija = null;
   hojaAbierta = false;
+  recordar();
   aviso(`${destino(c)}: pedido enviado a cocina`);
   await refrescar();
 }
@@ -203,7 +253,7 @@ function elegirDestino() {
 
 function elegirProducto(p) {
   const cat = estado.carta.categorias.find((c) => c.id === p.categoria_id);
-  const grupos = cat.grupos.map((id) => estado.carta.grupos.find((g) => g.id === id))
+  const grupos = [p.grupo_id, ...cat.grupos].filter(Boolean).map((id) => estado.carta.grupos.find((g) => g.id === id))
     .map((g) => ({ ...g, opciones: estado.carta.opciones.filter((o) => o.grupo_id === g.id) })).filter((g) => g.opciones.length);
   const leer = (f) => {
     const ids = [...f.querySelectorAll('input[data-op]:checked')].map((i) => Number(i.value));
@@ -214,19 +264,29 @@ function elegirProducto(p) {
   dialogo({
     titulo: p.nombre, boton: 'Agregar', clase: 'producto-dialogo',
     cuerpo: h`<div class="ficha">${foto(p, cat)}<p><b>${soles(p.precio)}${cat.jarras && ' la jarra'}</b><small>${cat.nombre}${p.descripcion && `: ${p.descripcion}`}</small>${p.quedan != null && h`<span class="quedan">${cuantoQueda(p.quedan, cat)}</span>`}</p></div>
-      ${grupos.map((g) => h`<fieldset><legend>${g.nombre}</legend><div class="opciones">${g.opciones.map((o, i) => h`<label>
+      ${grupos.map((g) => h`<fieldset data-grupo="${g.id}"><legend>${g.nombre}${g.maximo && h` <small>elige hasta ${g.maximo}</small>`}</legend><div class="opciones">${g.opciones.map((o, i) => h`<label>
         <input data-op type="${g.tipo === 'una' ? 'radio' : 'checkbox'}" name="g${g.id}" value="${o.id}" ${g.tipo === 'una' && i === 0 && h`checked`}>
         <span>${o.nombre}${o.precio > 0 && ` +${soles(o.precio)}`}</span></label>`)}</div></fieldset>`)}
       <label>Nota para cocina <input name="nota" maxlength="140" autocomplete="off" placeholder="Ej.: sin hielo, bien espeso"></label>
       <div class="cantidad grande"><button type="button" data-d="-1" aria-label="Uno menos">−</button><input name="cantidad" value="1" readonly aria-label="Cantidad"><button type="button" data-d="1" aria-label="Uno más">+</button></div>`,
     alMontar: (f) => {
-      const actualizar = () => { const l = leer(f); f.querySelector('footer button').textContent = `Agregar · ${soles(l.precio * l.cantidad)}`; };
+      const actualizar = () => {
+        // Al llegar al máximo se apagan las demás: se quita una para cambiarla.
+        for (const g of grupos.filter((x) => x.maximo)) {
+          const casillas = [...f.querySelectorAll(`[data-grupo="${g.id}"] input`)];
+          const lleno = casillas.filter((i) => i.checked).length >= g.maximo;
+          casillas.forEach((i) => { i.disabled = lleno && !i.checked; });
+          f.querySelector(`[data-grupo="${g.id}"] small`).textContent = lleno ? `ya elegiste ${g.maximo}, quita una para cambiar` : `elige hasta ${g.maximo}`;
+        }
+        const l = leer(f); f.querySelector('footer button').textContent = `Agregar · ${soles(l.precio * l.cantidad)}`;
+      };
       f.oninput = actualizar;
       f.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => { f.cantidad.value = Math.min(50, Math.max(1, Number(f.cantidad.value) + Number(b.dataset.d))); actualizar(); }; });
       actualizar();
     },
     alEnviar: ({ nota }, f) => {
       const l = leer(f);
+      for (const g of grupos) if (l.ops.filter((o) => o.grupo_id === g.id).length < g.minimo) throw errorDeCampo(`Elige al menos ${g.minimo} en ${g.nombre}.`);
       if (!alcanza(p.id, l.cantidad)) throw SIN_AVISO;
       const igual = carrito.items.find((i) => i.producto_id === p.id && !i.llevar && i.nota === nota.trim() && i.opciones.join() === l.ids.join());
       if (igual && igual.cantidad + l.cantidad <= 50) igual.cantidad += l.cantidad;
