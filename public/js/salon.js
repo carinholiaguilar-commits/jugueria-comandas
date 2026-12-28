@@ -19,10 +19,22 @@ const textoOpciones = (ops) => ops.filter((o) => !o.habitual).map((o) => o.nombr
 const comandaDe = (id) => juntas().find((c) => c.id === id);
 const mozosDe = (c) => unicos(vivos(c).map((i) => i.usuario)).join(' y ') || c.usuario;
 
-/** El pedido más sus tapers: uno por cada producto para llevar, a su precio de la carta. Los que se agregaron a mano ya cuentan. */
+// El taper es un producto de la carta (config.taper_id) y se agrega a mano con su botón.
+const taperDe = () => estado.carta.productos.find((p) => p.id === estado.tablero.config.taper_id);
+const hayTaper = () => { const t = taperDe(); return t?.disponible && t.precio > 0; };
+const tapersMarcados = () => cuenta(carrito.items.filter((i) => i.producto_id === taperDe()?.id));
+function ponerTapers(n) {
+  const t = taperDe();
+  carrito.items = carrito.items.filter((i) => i.producto_id !== t.id);
+  if (n > 0) carrito.items.push({ producto_id: t.id, nombre: t.nombre, categoria: estado.carta.categorias.find((c) => c.id === t.categoria_id).nombre, jarra: false, opciones: [], ops: [], precio: t.precio, cantidad: n, nota: '', llevar: true });
+}
+const pasos = (valor, nombre) => h`<div class="cantidad grande"><button type="button" data-paso="-1" aria-label="Uno menos">−</button><input name="${nombre}" value="${valor}" readonly aria-label="Cantidad"><button type="button" data-paso="1" aria-label="Uno más">+</button></div>`;
+const montarPasos = (f, campo, min, max, alCambiar) => f.querySelectorAll('[data-paso]').forEach((b) => { b.onclick = () => { campo.value = Math.min(max, Math.max(min, Number(campo.value) + Number(b.dataset.paso))); alCambiar(); }; });
+
+/** Solo si alguna sección tiene encendido el taper automático (hoy ninguna): suma uno por producto para llevar. */
 function conTapers(items, todoLlevar = false) {
   const lista = todoLlevar ? items.map((i) => ({ ...i, llevar: true })) : items;
-  const taper = estado.carta.productos.find((p) => p.id === estado.tablero.config.taper_id);
+  const taper = taperDe();
   if (!taper?.disponible || !taper.precio) return lista;
   const usa = new Set(estado.carta.productos.filter((p) => estado.carta.categorias.find((c) => c.id === p.categoria_id).taper).map((p) => p.id));
   let faltan = cuenta(lista.filter((i) => i.llevar && usa.has(i.producto_id))) - cuenta(lista.filter((i) => i.producto_id === taper.id));
@@ -31,7 +43,8 @@ function conTapers(items, todoLlevar = false) {
   return [...lista, ...extra];
 }
 const enBarra = (c) => !!c && !c.mesa;
-const todoParaLlevar = () => carrito.items.length > 0 && carrito.items.every((i) => i.llevar);
+const comida = () => carrito.items.filter((i) => i.producto_id !== taperDe()?.id);
+const todoParaLlevar = () => comida().length > 0 && comida().every((i) => i.llevar);
 
 // ---------- El pedido a medio marcar se guarda en el aparato: recargar o cerrar la página no lo borra ----------
 const DURA = 12 * 60 * 60_000; // lo que quedó de otro turno ya no sirve
@@ -110,7 +123,7 @@ const linea = (i, n) => h`<li class="renglon">
   <div class="linea"><b>${i.nombre}</b><span>${soles(i.precio * i.cantidad)}</span></div>
   <small>${[i.categoria, i.jarra && 'Jarra', textoOpciones(i.ops), i.nota].filter(Boolean).join(' · ')}</small>
   <div class="linea"><div class="cantidad"><button data-a="menos" data-n="${n}" aria-label="Quitar uno de ${i.nombre}">−</button><b>${i.cantidad}</b><button data-a="mas" data-n="${n}" aria-label="Agregar uno de ${i.nombre}">+</button></div>
-    <button class="chico interruptor" data-a="llevar" data-n="${n}" aria-pressed="${String(i.llevar)}">Para llevar</button></div>
+    ${i.producto_id !== taperDe()?.id && h`<button class="chico interruptor" data-a="llevar" data-n="${n}" aria-pressed="${String(i.llevar)}">Para llevar</button>`}</div>
 </li>`;
 
 // Cuánto de un producto contado ("quedan 5") está ya en este pedido. 
@@ -153,6 +166,7 @@ export const pedir = {
       <aside class="${hojaAbierta && 'abierta'}" aria-label="Pedido">
         <section class="papel"><div class="linea"><h2>Pedido${mesa && ` · ${destino(mesa)}`}</h2><button class="chico suave cerrar-hoja" data-a="hoja">Seguir eligiendo</button></div>
           ${items.length ? h`${!mesa && h`<button class="ancho interruptor" data-a="todoLlevar" aria-pressed="${String(todoParaLlevar())}">Todo para llevar (barra)</button>`}<ul>${items.map(linea)}${tapers.map((i) => h`<li><div class="linea"><b>${i.cantidad} × ${i.nombre}</b><span>${soles(i.precio * i.cantidad)}</span></div><small>Se agrega solo: uno por cada producto para llevar</small></li>`)}</ul>
+            ${hayTaper() && !dudoso && !tapersMarcados() && (enBarra(mesa) || comida().some((i) => i.llevar)) && h`<button class="ancho" data-a="taper">Agregar taper · ${soles(taperDe().precio)}</button>`}
             <p class="linea total"><b>Total</b><b>${soles(total(completo))}</b></p>
             ${dudoso && h`<p class="alerta">No sabemos si el pedido llegó. Envíalo otra vez: no se duplicará.</p>`}
             <button class="principal ancho grande" data-a="enviar">${enviarA}</button>
@@ -177,7 +191,8 @@ export const pedir = {
       pintar();
     },
     llevar: ({ n }) => { if (editable()) { carrito.items[n].llevar = !carrito.items[n].llevar; pintar(); } },
-    todoLlevar: () => { if (editable()) { const llevar = !todoParaLlevar(); carrito.items.forEach((i) => { i.llevar = llevar; }); pintar(); } },
+    todoLlevar: () => { if (editable()) { const llevar = !todoParaLlevar(); comida().forEach((i) => { i.llevar = llevar; }); pintar(); } },
+    taper: () => { if (editable() && alcanza(taperDe().id, 1)) { ponerTapers(tapersMarcados() + 1); pintar(); } },
     vaciar: () => dialogo({ titulo: '¿Vaciar el pedido?', boton: 'Vaciar', peligro: true, cuerpo: h`<p>Se quitarán los ${cuenta(carrito.items)} productos marcados. Lo que ya se envió a cocina no cambia.</p>`, alEnviar: () => { carrito = nuevoCarrito(); hojaAbierta = false; pintar(); } }),
     enviar: (_, el) => {
       const mesa = fija && comandaDe(fija);
@@ -230,6 +245,7 @@ function elegirDestino() {
     cuerpo: h`<div class="destinos">${opcion('nueva', 'Mesa nueva', 'Para comer aquí', !abiertas.length && !todoParaLlevar())}${opcion('llevar', 'Barra', 'Para llevar, sin mesa', todoParaLlevar())}</div>
       <label data-para="nueva">Número o nombre de la mesa <input name="mesa" maxlength="30" autocomplete="off" value="${libre}"></label>
       <label data-para="llevar">Nombre del cliente (opcional) <input name="cliente" maxlength="40" autocomplete="off"></label>
+      ${hayTaper() && h`<fieldset data-tapers><legend>Tapers, a ${soles(taperDe().precio)} cada uno</legend>${pasos(tapersMarcados(), 'tapers')}</fieldset>`}
       ${lista('Mesas abiertas', abiertas.filter((c) => c.mesa))}${lista('En la barra, para llevar', abiertas.filter((c) => !c.mesa))}`,
     alMontar: (f) => {
       const actualizar = () => {
@@ -239,13 +255,18 @@ function elegirDestino() {
         const nombre = v === 'nueva' ? (/^\d+$/.test(f.mesa.value.trim()) ? `Mesa ${Number(f.mesa.value)}` : f.mesa.value.trim() || 'mesa nueva') : v === 'llevar' ? 'barra, para llevar' : c && destino(c);
         const b = f.querySelector('footer button');
         b.disabled = !v;
-        b.textContent = v ? `Enviar: ${nombre} · ${soles(total(conTapers(carrito.items, v === 'llevar' || enBarra(c))))}` : 'Elige una mesa o la barra';
+        const barra = v === 'llevar' || enBarra(c);
+        if (f.tapers) f.querySelector('[data-tapers]').hidden = !barra;
+        const extra = barra && f.tapers ? (Number(f.tapers.value) - tapersMarcados()) * taperDe().precio : 0;
+        b.textContent = v ? `Enviar: ${nombre} · ${soles(total(conTapers(carrito.items, barra)) + extra)}` : 'Elige una mesa o la barra';
       };
       f.oninput = actualizar;
+      if (f.tapers) montarPasos(f, f.tapers, 0, 50, actualizar);
       actualizar();
     },
-    alEnviar: ({ destino: v, mesa, cliente }) => {
+    alEnviar: ({ destino: v, mesa, cliente, tapers }) => {
       if (v === 'nueva' && !mesa.trim()) throw errorDeCampo('Escribe el número o nombre de la mesa.');
+      if (tapers !== undefined && (v === 'llevar' || enBarra(comandaDe(Number(v))))) ponerTapers(Number(tapers));
       return enviar(v === 'nueva' ? { mesa: mesa.trim() } : v === 'llevar' ? { cliente: cliente.trim() } : { comanda_id: Number(v) });
     },
   });
@@ -321,7 +342,6 @@ function rastro(i) {
   if (i.estado === 'anulado') return `Anulado por ${i.anulado_por}: ${i.motivo}`;
   return i.entregado_en && `Entregado ${hora(i.entregado_en)}, marcó ${i.entregado_por}`;
 }
-const taperDe = () => estado.carta.productos.find((p) => p.id === estado.tablero.config.taper_id);
 const puedeCambiar = (c, i) => c.mesa && !i.pagado && i.estado !== 'anulado' && i.nombre !== taperDe()?.nombre;
 
 /** Un producto ya enviado pasa a "para llevar" o vuelve a la mesa. La base ajusta los tapers. */
@@ -332,7 +352,7 @@ function cambiarLlevar(i) {
   dialogo({
     titulo: `${i.nombre}: ${llevar ? 'para llevar' : 'comer aquí'}`, boton: llevar ? 'Pasar a llevar' : 'Comer aquí',
     cuerpo: h`${i.cantidad > 1 && h`<p>¿Cuántos?</p><div class="cantidad grande"><button type="button" data-d="-1" aria-label="Uno menos">−</button><input name="cantidad" value="${i.cantidad}" readonly aria-label="Cantidad"><button type="button" data-d="1" aria-label="Uno más">+</button></div>`}
-      <p>${!llevar ? (taper ? 'Se quita su taper de la cuenta.' : 'No cambia la cuenta.') : taper?.precio ? `Se agrega un taper por cada uno, a ${soles(taper.precio)}.` : 'No cambia la cuenta.'}</p>`,
+      <p>${!llevar ? (taper ? 'Se quita su taper de la cuenta.' : 'No cambia la cuenta. Si ya pusiste un taper, anúlalo aparte.') : taper?.precio ? `Se agrega un taper por cada uno, a ${soles(taper.precio)}.` : 'No cambia la cuenta. Si necesita taper, agrégalo con el botón "Agregar taper".'}</p>`,
     alMontar: (f) => f.querySelectorAll('[data-d]').forEach((b) => { b.onclick = () => {
       f.cantidad.value = Math.min(i.cantidad, Math.max(1, Number(f.cantidad.value) + Number(b.dataset.d)));
       f.querySelector('footer button').textContent = texto(f.cantidad.value);
@@ -342,6 +362,21 @@ function cambiarLlevar(i) {
       await refrescar();
       const tapers = n && ` ${n > 0 ? (n > 1 ? 'Se agregaron' : 'Se agregó') : n < -1 ? 'Se quitaron' : 'Se quitó'} ${Math.abs(n)} ${Math.abs(n) === 1 ? 'taper' : 'tapers'}.`;
       aviso(`${i.nombre}: ${llevar ? 'para llevar' : 'comer aquí'}.${tapers || ''}`);
+    },
+  });
+}
+/** Tapers para un pedido que ya se envió. */
+function agregarTapers(c) {
+  const t = taperDe();
+  const clave = crypto.randomUUID(); // si el wifi falla y se toca otra vez, no se agrega doble
+  dialogo({
+    titulo: `Tapers para ${destino(c)}`, boton: `Agregar 1 · ${soles(t.precio)}`,
+    cuerpo: h`<p>¿Cuántos? Cada uno cuesta ${soles(t.precio)}.</p>${pasos(1, 'tapers')}`,
+    alMontar: (f) => montarPasos(f, f.tapers, 1, 50, () => { f.querySelector('footer button').textContent = `Agregar ${f.tapers.value} · ${soles(t.precio * f.tapers.value)}`; }),
+    alEnviar: async ({ tapers }) => {
+      await rpc('enviar_pedido', { p: { clave, comanda_id: c.id, items: [{ producto_id: t.id, cantidad: Number(tapers), opciones: [], nota: '', llevar: true }] } });
+      await refrescar();
+      aviso(tapers === '1' ? 'Se agregó 1 taper' : `Se agregaron ${tapers} tapers`);
     },
   });
 }
@@ -362,6 +397,7 @@ function detalle(c) {
       <p class="linea"><b>Total</b><span class="monto">${soles(c.total)}</span></p>
       ${c.partes.length > 0 && h`<p class="pagado">Ya pagaron aparte ${soles(total(c.partes.map((x) => ({ precio: x.total, cantidad: 1 }))))}</p>`}
       <button class="ancho grande principal" data-a="agregar" data-id="${c.id}">Agregar productos</button>
+      ${hayTaper() && (enBarra(c) || vivos(c).some((i) => i.llevar)) && h`<button class="ancho grande" data-a="taper" data-id="${c.id}">Agregar taper</button>`}
         ${estado.yo.rol === 'mesero' ? h`<button class="ancho grande" data-a="cuenta" data-id="${c.id}" ${c.pide_cuenta && h`disabled`}>${c.pide_cuenta ? 'Cuenta pedida a caja' : 'Pedir la cuenta'}</button>`
           : h`<button class="ancho grande" data-a="cobrar" data-id="${c.id}">Cobrar todo</button><button class="ancho grande" data-a="partes" data-id="${c.id}">Cobrar por separado</button>`}
         ${estado.yo.rol === 'admin' && h`<button class="ancho anular-mesa" data-a="anularMesa" data-id="${c.id}">Anular ${c.mesa ? 'mesa' : 'pedido'}</button>`}</section></aside>
@@ -390,6 +426,7 @@ export const mesas = {
     cuenta: ({ id }, el) => hacer(el, async () => { await rpc('pedir_cuenta', { p_id: Number(id) }); await refrescar(); }),
     cobrar: ({ id }) => abrirCobro(Number(id)),
     partes: ({ id }) => abrirPartes(Number(id)),
+    taper: ({ id }) => agregarTapers(comandaDe(Number(id))),
     cambiarLlevar: ({ id }) => cambiarLlevar(comandaDe(mesaVista).items.find((i) => i.id === Number(id))),
     anularMesa: ({ id }, el) => hacer(el, () => anularMesa(id)),
     anular: ({ id, nombre }) => pedirMotivo(`Anular ${nombre}`, async (p_motivo) => { await rpc('anular_item', { p_id: Number(id), p_motivo }); await refrescar(); }),
