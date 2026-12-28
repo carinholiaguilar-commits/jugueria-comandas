@@ -56,7 +56,7 @@ public/               lo único que se publica
   index.html          sistema (js/app.js y una pantalla por archivo)
   marca.css, js/marca.js, img/, fuentes/   identidad de Frutoping
   _headers            cabeceras de seguridad de Cloudflare
-supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo · 7 cocina entrega lo pagado · 8 mozos marcan en cocina · 9 historial · 10 taper · 11 entregado directo · 12 taper interno · 13 porciones y Maxifrutas · 14 anular mesas · 15 cambiar a para llevar · 16 taper para todo · 17 caja chica · 18 taper a mano
+supabase/migrations/  1 tablas y seguridad · 2 reglas del negocio · 3 carta del afiche · 4 facturación · 5 fotos y platillos · 6 ventas por periodo · 7 cocina entrega lo pagado · 8 mozos marcan en cocina · 9 historial · 10 taper · 11 entregado directo · 12 taper interno · 13 porciones y Maxifrutas · 14 anular mesas · 15 cambiar a para llevar · 16 taper para todo · 17 caja chica · 18 taper a mano · 19 con qué se pagó cada parte
 supabase/functions/   equipo: cuentas y contraseñas · comprobante: envía a SUNAT por tu proveedor · consulta-documento: busca DNI y RUC
 ```
 
