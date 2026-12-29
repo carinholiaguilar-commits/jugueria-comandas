@@ -13,6 +13,9 @@ let r = null;
 let rep = null;
 let antes = null;
 
+/** Los cierres antiguos solo contaban el efectivo; los nuevos dicen en qué forma de pago estuvo la diferencia. */
+const diferenciaDe = (c) => (c.conteo ?? [{ esperado: c.esperado, contado: c.contado }]).filter((x) => x.contado !== x.esperado)
+  .map((x) => `${x.contado > x.esperado ? 'Sobran' : 'Faltan'} ${soles(Math.abs(x.contado - x.esperado))}${x.metodo ? ` en ${nombreMetodo(x.metodo)}` : ''}`).join(' y ') || 'Cuadra';
 const largo = (f) => nombreFecha(f, { weekday: 'long', day: 'numeric', month: 'long' });
 const corto = (f) => nombreFecha(f, { day: 'numeric', month: 'short', year: 'numeric' });
 function titulo() {
@@ -84,7 +87,7 @@ export const resumen = {
       ${reparto('Ventas por sección', rep.secciones.map((x) => [x.nombre, `${x.cantidad} vendidos`, x.monto]), NADA)}
       ${reparto('Cómo pagaron', rep.metodos.map((m) => [nombreMetodo(m.metodo), '', m.monto]), 'Sin cobros en estas fechas.')}
       ${tabla('Quién tomó los pedidos', ['Nombre', 'Cuentas', 'Venta'], rep.equipo.map((e) => [e.nombre, e.ventas, soles(e.monto)]), NADA)}
-      ${tabla('Cierres de caja', ['Cierre', 'Cajero', 'Debía haber', 'Contó', 'Diferencia'], rep.cierres.map((c) => [fechaHora(c.cerrada_en), c.usuario, soles(c.esperado), soles(c.contado), c.contado === c.esperado ? 'Cuadra' : `${c.contado > c.esperado ? 'Sobran' : 'Faltan'} ${soles(Math.abs(c.contado - c.esperado))}`]), 'Sin cierres en estas fechas.')}
+      ${tabla('Cierres de caja', ['Cierre', 'Cajero', 'Debía haber', 'Contó', 'Diferencia'], rep.cierres.map((c) => [fechaHora(c.cerrada_en), c.usuario, `${soles(c.esperado)}${c.conteo ? '' : ' (solo efectivo)'}`, soles(c.contado), diferenciaDe(c)]), 'Sin cierres en estas fechas.')}
       ${tabla('Anulaciones', ['Comanda', 'Producto', 'Monto', 'Quién', 'Motivo'], rep.anulados.map((a) => [`N.º ${a.numero}`, `${a.cantidad} × ${a.nombre}`, soles(a.monto), a.usuario, a.motivo]), 'Nadie anuló nada en estas fechas.')}
     </div>`;
   },
