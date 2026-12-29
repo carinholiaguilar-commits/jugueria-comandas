@@ -44,7 +44,7 @@ const reparto = (nombre, filas, vacio) => {
 };
 
 function grafico(bs, unidad) {
-  const tope = Math.max(...bs.map((b) => b.total));
+  const tope = Math.max(0, ...bs.map((b) => b.total)); // con el 0, un día todavía sin ventas no rompe la pantalla
   if (!tope) return '';
   const mejor = bs.findIndex((b) => b.total === tope);
   const cada = Math.ceil(bs.length / 12); // que las etiquetas no se encimen
